@@ -1,0 +1,131 @@
+{
+  "title": "Chọn thế giới thị giác mới cho Doc Forum (lượt 2: đơn giản, hiện đại)",
+  "question": "Lượt bốc lại giao hướng Ứng dụng ví & ngân hàng số. Giữ hướng này, chọn hướng khác, hoặc bốc lại.",
+  "options": [
+    {
+      "id": "assigned",
+      "label": "Ứng dụng ví & ngân hàng số",
+      "kicker": "THE ROLL",
+      "lineage": "Giao diện ví điện tử và ngân hàng số người Việt mở mỗi ngày",
+      "thesis": "Điểm bác sĩ đọc như số dư: một thẻ lớn rõ ràng, lịch sử trải nghiệm như lịch sử giao dịch, chuyên khoa như lưới tiện ích.",
+      "palette": ["#0e7a5a", "#ffffff", "#0c1512", "#c8f169", "#eef3f1"],
+      "materials": ["một mảng màu thương hiệu đậm", "thẻ trắng bo lớn", "bottom sheet", "số tabular cỡ lớn"],
+      "viewport": "Landing: mảng xanh lục bảo chiếm nửa trên với câu 'Bác sĩ nào, ở đâu, mấy sao?' và ô tìm; một thẻ bác sĩ nổi giữa hai mảng như thẻ số dư, điểm 4.8 đếm lên; dưới là lưới 10 chuyên khoa.",
+      "risk": "Nếu làm hời hợt sẽ giống template fintech; phải để cấu trúc bác sĩ–bệnh viện–sao dẫn dắt, không phải trang trí.",
+      "raised": [
+        { "from": "challenger-vu", "raise": "Mọi bác sĩ đứng cạnh nhau trên cùng một thang 0–5 giống hệt nhau; điểm chạy lên bằng lò xo có quán tính, không nhảy số tức thì." },
+        { "from": "challenger-flyer", "raise": "Mới nhất rõ nhất: trải nghiệm mới hiện đầy đủ, bài cũ thu gọn và nhạt dần theo thời gian." },
+        { "from": "challenger-arcade", "raise": "Luật màu chặt: màu thương hiệu chỉ cho hành động chính và điểm số; mỗi trạng thái có một màu cố định, không ngoại lệ." },
+        { "from": "challenger-cape", "raise": "Một điều khiển biến hình: ô tìm mở ra bottom sheet lọc (khoa, tỉnh, bệnh viện) thay vì bày bốn ô chọn cùng lúc." },
+        { "from": "challenger-forge", "raise": "Số liệu kẻ như thước: mọi điểm, số bài, số đánh giá dùng chữ số tabular, căn phải, cùng một cỡ cho cùng một vai." }
+      ]
+    },
+    {
+      "id": "model-pick",
+      "label": "Hộp thuốc mã màu",
+      "kicker": "IMPECCABLE’S PICK",
+      "lineage": "Bao bì dược phẩm: hộp trắng, một dải màu theo nhóm thuốc, lưới thông tin",
+      "thesis": "Mỗi bài là một hộp thuốc trắng có dải màu chuyên khoa; thông tin bác sĩ in rõ như nhãn liều dùng.",
+      "palette": ["#ffffff", "#111111", "#e4002b", "#0072ce", "#00a651", "#f5a400"],
+      "materials": ["giấy bìa trắng", "dải màu phẳng theo khoa", "lưới nhãn thông tin"],
+      "viewport": "Landing là một kệ hộp thuốc trắng xếp thẳng hàng, mỗi hộp một khoa có dải màu; chạm hộp mở danh sách bác sĩ khoa đó.",
+      "risk": "Hướng quen nhất trong danh sách của mình (tối giản kiểu Thuỵ Sĩ, nhiều site y tế đã đi); dễ sạch mà nhạt."
+    },
+    {
+      "id": "challenger-mono",
+      "label": "Trang sản phẩm đơn sắc",
+      "verdict": "competitive",
+      "lineage": "Trang giới thiệu phần mềm đơn sắc, mỗi lời hứa kèm một ảnh giao diện chứng minh",
+      "thesis": "Mỗi lời giới thiệu đi cùng một mảnh giao diện thật của diễn đàn chứng minh nó.",
+      "palette": ["#fafafa", "#0a0a0a", "#737373", "#2563eb"],
+      "materials": ["thang xám mịn", "khung ảnh giao diện", "viền mảnh"],
+      "viewport": "Tiêu đề chữ thường hai dòng, nút đặc một màu; ngay dưới là ảnh giao diện thẻ bài thật đặt trên nền gradient rất nhẹ.",
+      "case": "Rất rõ ràng và đúng tinh thần 'đơn giản, hiện đại'; thua về nhận diện: người bệnh lớn tuổi thấy đây là trang công ty phần mềm, không phải chỗ người bệnh kể chuyện.",
+      "risk": "Lạnh và giống mọi startup; một màu nhấn duy nhất dễ biến thành xanh SaaS mặc định.",
+      "hero": "https://impeccable.style/worlds/cards/digital-design-canon-monochrome-product-marketing-hero.webp",
+      "board": "https://impeccable.style/worlds/cards/digital-design-canon-monochrome-product-marketing.webp"
+    },
+    {
+      "id": "challenger-vu",
+      "label": "Dãy đồng hồ VU",
+      "verdict": "declined",
+      "lineage": "Dãy đồng hồ kim trên bàn thu âm",
+      "thesis": "Mỗi bác sĩ là một đồng hồ kim, cả dãy nghiêng theo điểm.",
+      "palette": ["#f3ecdc", "#111111", "#c62828"],
+      "materials": ["mặt đồng hồ sau kính", "kim có quán tính"],
+      "viewport": "Một hàng đồng hồ kim, mỗi cái một bác sĩ.",
+      "case": "Thua cả hai trục: người bệnh không đọc đồng hồ thu âm; kim khó đọc chính xác.",
+      "risk": "Hoá trang kỹ thuật.",
+      "kept": "Cùng một thang cho mọi bác sĩ; điểm chạy có quán tính.",
+      "hero": "https://impeccable.style/worlds/cards/signals-instruments-vu-meter-bridge-hero.webp"
+    },
+    {
+      "id": "challenger-flyer",
+      "label": "Tường tờ rơi xé",
+      "verdict": "declined",
+      "lineage": "Tường dán tờ rơi photocopy chồng lớp",
+      "thesis": "Bài mới dán đè bài cũ, xé ra thấy các lớp trước.",
+      "palette": ["#111111", "#ff3ea5", "#f4ff3a", "#e8e2d0"],
+      "materials": ["giấy huỳnh quang", "lỗ ghim", "mép xé"],
+      "viewport": "Một bức tường tờ rơi chồng chéo.",
+      "case": "Thua cả hai trục và ngược định hướng 'không nhiều thứ quá'.",
+      "risk": "Ồn ào.",
+      "kept": "Mới nhất là rõ nhất.",
+      "hero": "https://impeccable.style/worlds/cards/posters-covers-sleeves-torn-flyer-photocopy-wall-hero.webp"
+    },
+    {
+      "id": "challenger-arcade",
+      "label": "Máy điện tử pixel",
+      "verdict": "declined",
+      "lineage": "Màn hình arcade CRT",
+      "thesis": "Diễn đàn như một màn chơi pixel.",
+      "palette": ["#000000", "#ffd400", "#ff004d", "#29adff"],
+      "materials": ["pixel to", "scanline"],
+      "viewport": "Một màn chơi lưới ô với điểm số trên cùng.",
+      "case": "Thua cả hai trục: trò chơi hoá chuyện khám bệnh.",
+      "risk": "Thiếu nghiêm túc.",
+      "kept": "Luật màu chặt cho trạng thái.",
+      "hero": "https://impeccable.style/worlds/cards/medium-native-crt-arcade-pixel-glow-hero.webp"
+    },
+    {
+      "id": "challenger-forge",
+      "label": "Lò rèn",
+      "verdict": "declined",
+      "lineage": "Thanh sắt nung dưới búa máy",
+      "thesis": "Mỗi trải nghiệm là một nhát búa.",
+      "palette": ["#141414", "#ff7a1a", "#8a8a8a"],
+      "materials": ["sắt nung", "vảy đen"],
+      "viewport": "Nền tối, thanh sắt đỏ rực.",
+      "case": "Thua cả hai trục: bạo lực và tối với người đang lo lắng.",
+      "risk": "Nặng nề.",
+      "kept": "Số liệu tabular kẻ như thước.",
+      "hero": "https://impeccable.style/worlds/cards/metal-forging-patina-blacksmith-scale-shower-hero.webp"
+    },
+    {
+      "id": "challenger-cape",
+      "label": "Áo choàng dây rút",
+      "verdict": "declined",
+      "lineage": "Áo choàng lụa biến hình bằng một sợi dây",
+      "thesis": "Một lần kéo biến mặt phẳng thành khối.",
+      "palette": ["#0d0d0d", "#c9a227", "#4a4f57"],
+      "materials": ["lụa đen", "dây vàng"],
+      "viewport": "Nửa vòng tròn lụa đen với một sợi dây vàng.",
+      "case": "Thua cả hai trục: thời trang, không liên quan người bệnh.",
+      "risk": "Xa lạ.",
+      "kept": "Một điều khiển biến hình thay cho nhiều điều khiển.",
+      "hero": "https://impeccable.style/worlds/cards/textiles-weave-drape-fashion-drawcord-transforming-cape-hero.webp"
+    }
+  ],
+  "reroll": { "registers": ["safer", "bolder"] },
+  "buildPath": { "value": "code", "toggle": false },
+  "canon": true,
+  "canonCard": {
+    "label": "Nền tảng đặt khám hiện đại",
+    "thesis": "Kiểu BookingCare / Zocdoc: ô tìm lớn, thẻ bác sĩ bo tròn, sao vàng, xanh y tế.",
+    "palette": ["#ffffff", "#0f172a", "#0ea5e9", "#facc15"],
+    "materials": ["lưới sạch", "thẻ bo tròn", "ảnh chân dung"],
+    "viewport": "Hero ô tìm 'Tìm bác sĩ, chuyên khoa…', dưới là chuyên khoa nổi bật và bác sĩ điểm cao.",
+    "risk": "Giống hệt các nền tảng khác, đúng như thiết kế của nó."
+  },
+  "steer": true
+}

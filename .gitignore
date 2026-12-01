@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+server/.env
+server/src/config/serviceAcount.json
+server/src/config/serviceAccount.json
+client/.env
+DESIGN.md
+PRODUCT.md
+README.md
+# Impeccable: ảnh chụp kiểm tra và ảnh tham chiếu tải về, không commit
+.impeccable/review/
+.impeccable/ref/
+.impeccable/config.local.json
