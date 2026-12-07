@@ -48,6 +48,14 @@ export const SORTS = [
   { value: 'rated', label: 'Điểm cao nhất' }
 ]
 
+// Hai loại bài trên bảng tin. Bài cũ không có trường kind là bài đánh giá.
+export const POST_KINDS = [
+  { value: 'review', label: 'Đánh giá bác sĩ', short: 'Đánh giá' },
+  { value: 'discussion', label: 'Thảo luận, chia sẻ', short: 'Thảo luận' }
+]
+export const kindOf = (post) => (post?.kind === 'discussion' ? 'discussion' : 'review')
+export const isDiscussion = (post) => kindOf(post) === 'discussion'
+
 export const EMPTY_FILTERS = { specialty: '', city: '', workplace: '', sort: 'newest' }
 
 // Liên hệ quản trị viên
@@ -59,6 +67,19 @@ export const CONTACT_TOPICS = [
   { value: 'other', label: 'Khác' }
 ]
 export const CONTACT_TOPIC_LABEL = Object.fromEntries(CONTACT_TOPICS.map((t) => [t.value, t.label]))
+// Báo cáo bài viết giờ gửi ngay trên bài; chủ đề này chỉ còn để hiển thị các yêu cầu cũ
+export const CONTACT_TOPICS_SELECTABLE = CONTACT_TOPICS.filter((t) => t.value !== 'report_post')
+
+// Lý do báo cáo một bài viết (khớp REPORT_REASONS ở máy chủ)
+export const REPORT_REASONS = [
+  { value: 'wrong_info', label: 'Thông tin sai', hint: 'Sai tên bác sĩ, bệnh viện, chuyên khoa hoặc kể không đúng sự thật' },
+  { value: 'offensive', label: 'Xúc phạm, quấy rối', hint: 'Lời lẽ thô tục, công kích cá nhân bác sĩ hoặc người khác' },
+  { value: 'spam', label: 'Quảng cáo, spam', hint: 'Rao bán thuốc, dịch vụ, đường dẫn lạ hoặc đăng lặp lại' },
+  { value: 'personal_info', label: 'Lộ thông tin cá nhân', hint: 'Số điện thoại, CCCD, địa chỉ, hồ sơ bệnh án của ai đó' },
+  { value: 'dangerous', label: 'Lời khuyên y khoa nguy hiểm', hint: 'Khuyên tự dùng thuốc, bỏ điều trị hoặc mẹo chữa bệnh có hại' },
+  { value: 'other', label: 'Lý do khác', hint: 'Mô tả ngắn vấn đề bạn thấy' }
+]
+export const REPORT_REASON_LABEL = { ...Object.fromEntries(REPORT_REASONS.map((r) => [r.value, r.label])), contact: 'Gửi qua Liên hệ' }
 
 export const CONTACT_STATUSES = [
   { value: 'new', label: 'Mới' },

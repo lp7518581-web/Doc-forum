@@ -95,7 +95,23 @@ export function RankingPanel({ ranking }) {
   const maxPosts = Math.max(0, ...writers.map((u) => u.postCount))
 
   const body = (list, render, empty) => {
-    if (status === 'loading') return [0, 1, 2, 3].map((i) => <Skeleton key={i} className="my-2 h-12" />)
+    // Skeleton theo đúng dáng một dòng bác sĩ (3 dòng chữ + điểm) để khung không nhảy khi dữ liệu về
+    if (status === 'loading')
+      return (
+        <ol aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i} className="flex items-start gap-2.5 border-b border-rule px-1 py-2">
+              <Skeleton className="h-5 w-7" />
+              <span className="flex flex-1 flex-col gap-1.5">
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-1/3" />
+              </span>
+              <Skeleton className="h-9 w-16" />
+            </li>
+          ))}
+        </ol>
+      )
     if (status !== 'ready') return <p className="py-3 text-sm text-muted">Chưa tải được xếp hạng. {status}</p>
     if (!list.length) return <p className="py-3 text-muted">{empty}</p>
     return <ol>{list.map(render)}</ol>
@@ -112,11 +128,13 @@ export function RankingPanel({ ranking }) {
           <TabsTrigger value="doctors">Bác sĩ</TabsTrigger>
           <TabsTrigger value="users">Người kể</TabsTrigger>
         </TabsList>
-        <div className="mt-1">
-          <TabsContent value="doctors">
+        {/* Ba mặt chồng lên cùng một ô lưới: khung luôn cao bằng mặt dài nhất, đổi tab không co giãn.
+            Mặt không chọn dùng visibility:hidden nên không đọc được, không focus được. */}
+        <div className="mt-1 grid [&>*]:[grid-area:1/1] [&>[data-state=inactive]]:invisible">
+          <TabsContent value="doctors" forceMount>
             {body(doctors.slice(0, 8), (d, i) => <DoctorRow key={d._id} doctor={d} index={i} onOpen={setDoctor} />, 'Chưa có bác sĩ nào được chấm sao.')}
           </TabsContent>
-          <TabsContent value="posts">
+          <TabsContent value="posts" forceMount>
             {body(
               likedPosts.slice(0, 8),
               (p, i) => (
@@ -128,7 +146,7 @@ export function RankingPanel({ ranking }) {
               'Chưa có bài nào được thích.'
             )}
           </TabsContent>
-          <TabsContent value="users">
+          <TabsContent value="users" forceMount>
             {body(
               writers.slice(0, 8),
               (u, i) => (

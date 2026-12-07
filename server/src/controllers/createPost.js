@@ -1,8 +1,11 @@
+import { ObjectId } from 'mongodb'
 import { UserModel } from '~/models/user'
-import { PostModel } from '~/models/postModel'
+import { PostModel, kindOf, pickPostFields } from '~/models/postModel'
 import { NotificationModel } from '~/models/notification'
 import { DoctorModel } from '~/models/doctorModel'
-import { notify, snippet } from '~/services/notificationService'
+import { notify, notifyAdmins, snippet } from '~/services/notificationService'
+import { REPORT_REASONS, ReportModel } from '~/models/reportModel'
+import { emitToAdmins } from '~/sockets/realtime'
 
 const titleOf = (post) => snippet(post?.title || post?.content || 'bài viết', 50)
 
@@ -10,9 +13,14 @@ export const postController = {
   async createPost(req, res) {
     try {
       const { _id, name, email, avatar } = req.user
+      const kind = kindOf(req.body)
+      const fields = pickPostFields(kind, req.body)
+      if (!String(fields.title || '').trim()) return res.status(400).json({ message: 'Tiêu đề không được để trống' })
+      if (!String(fields.content || '').trim()) return res.status(400).json({ message: 'Nội dung không được để trống' })
 
       const postData = {
-        ...req.body,
+        ...fields,
+        kind,
         author: { _id, name, email, avatar }
       }
 
@@ -21,7 +29,7 @@ export const postController = {
       const postId = result.insertedId
 
       // Tính lại hồ sơ bác sĩ từ các bài viết (điểm TB, chuyên khoa, nơi làm việc)
-      await DoctorModel.recompute(req.body.doctor)
+      if (kind === 'review') await DoctorModel.recompute(fields.doctor)
       // 2. Lấy danh sách bạn bè của người dùng
       const friends = await UserModel.getFriends(_id)
 
@@ -31,7 +39,7 @@ export const postController = {
           userId: friend._id,
           type: 'new_post',
           postId,
-          message: `${name} đã đăng bài viết mới: “${snippet(req.body.title, 50)}”`
+          message: `${name} đã ${kind === 'discussion' ? 'mở thảo luận' : 'đăng bài viết'} mới: “${snippet(fields.title, 50)}”`
         })),
         req.user
       )
@@ -181,6 +189,81 @@ export const postController = {
     }
   },
 
+  // GET /v1/posts/saved — bài đã lưu của người đang đăng nhập (mới lưu trước)
+  async getSavedPosts(req, res) {
+    try {
+      const me = await UserModel.findById(req.user._id)
+      const ids = [...(me?.savedPosts || [])].reverse()
+      const posts = await PostModel.findManyByIds(ids)
+      return res.status(200).json({ posts, savedIds: posts.map((p) => String(p._id)) })
+    } catch (error) {
+      console.error('❌ Lỗi khi lấy bài đã lưu:', error)
+      return res.status(500).json({ message: error.message })
+    }
+  },
+
+  // POST /v1/posts/:postId/save — lưu / bỏ lưu (bật tắt), áp dụng cho cả bài đánh giá và bài thảo luận
+  async toggleSave(req, res) {
+    try {
+      const { postId } = req.params
+      if (!ObjectId.isValid(postId)) return res.status(400).json({ message: 'ID bài viết không hợp lệ' })
+      const me = await UserModel.findById(req.user._id)
+      const wasSaved = (me?.savedPosts || []).some((id) => String(id) === String(postId))
+      if (wasSaved) {
+        await UserModel.pullFromArray(req.user._id, 'savedPosts', postId)
+      } else {
+        const post = await PostModel.findById(postId)
+        if (!post) return res.status(404).json({ message: 'Không tìm thấy bài viết' })
+        await UserModel.pushToArray(req.user._id, 'savedPosts', postId)
+      }
+      return res.status(200).json({ saved: !wasSaved, message: wasSaved ? 'Đã bỏ lưu bài viết' : 'Đã lưu bài viết' })
+    } catch (error) {
+      console.error('❌ Lỗi khi lưu bài viết:', error)
+      return res.status(500).json({ message: error.message })
+    }
+  },
+
+  // GET /v1/posts/:postId/report — người đang đăng nhập đã báo cáo bài này chưa
+  async getMyReport(req, res) {
+    try {
+      const { postId } = req.params
+      if (!ObjectId.isValid(postId)) return res.status(400).json({ message: 'ID bài viết không hợp lệ' })
+      const report = await ReportModel.findByReporter(postId, req.user._id)
+      return res.status(200).json({ reported: Boolean(report), report })
+    } catch (error) {
+      console.error('❌ Lỗi khi xem báo cáo:', error)
+      return res.status(500).json({ message: error.message })
+    }
+  },
+
+  // POST /v1/posts/:postId/report { reason, detail } — báo cáo bài của người khác, mỗi người một lần
+  async reportPost(req, res) {
+    try {
+      const { postId } = req.params
+      if (!ObjectId.isValid(postId)) return res.status(400).json({ message: 'ID bài viết không hợp lệ' })
+      const reason = REPORT_REASONS.includes(req.body?.reason) ? req.body.reason : null
+      const detail = String(req.body?.detail || '').replace(/\r\n/g, '\n').trim().slice(0, 500)
+      if (!reason) return res.status(400).json({ message: 'Hãy chọn lý do báo cáo.' })
+      if (reason === 'other' && detail.length < 10) return res.status(400).json({ message: 'Hãy mô tả vấn đề (ít nhất 10 ký tự).' })
+
+      const post = await PostModel.findById(postId)
+      if (!post) return res.status(404).json({ message: 'Bài viết không tồn tại hoặc đã bị gỡ.' })
+      if (String(post.author?._id) === String(req.user._id)) return res.status(400).json({ message: 'Bạn không thể báo cáo bài của chính mình.' })
+
+      const report = await ReportModel.create({ postId, reporter: req.user, reason, detail })
+      await notifyAdmins(
+        { type: 'post_report', link: '/admin/bai-viet?loc=bao-cao', postId, message: `${req.user.name} đã báo cáo bài viết “${titleOf(post)}”` },
+        req.user
+      )
+      emitToAdmins('reports:changed', { postId })
+      return res.status(201).json({ reported: true, report, message: 'Đã gửi báo cáo cho quản trị viên.' })
+    } catch (error) {
+      if (error.message === 'DUPLICATE') return res.status(409).json({ message: 'Bạn đã báo cáo bài này rồi. Quản trị viên đang xem xét.' })
+      console.error('❌ Lỗi khi báo cáo bài viết:', error)
+      return res.status(500).json({ message: error.message })
+    }
+  },
+
   async getPostById(req, res) {
     try {
       const { postId } = req.params
@@ -210,8 +293,10 @@ export const postController = {
       const before = await PostModel.findById(postId)
       const updated = await PostModel.updateById(postId, req.user._id, req.body)
       // Đổi điểm / đổi tên bác sĩ: tính lại cả hồ sơ cũ và mới
-      await DoctorModel.recompute(before?.doctor)
-      if (updated?.doctor !== before?.doctor) await DoctorModel.recompute(updated?.doctor)
+      if (kindOf(before) === 'review') {
+        await DoctorModel.recompute(before?.doctor)
+        if (updated?.doctor !== before?.doctor) await DoctorModel.recompute(updated?.doctor)
+      }
       return res.status(200).json(updated)
     } catch (error) {
       if (error.message === 'NOT_FOUND') {

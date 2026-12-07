@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { Flag, Heart, MessageCircle, Reply, X } from 'lucide-react'
+import { Bookmark, Flag, Heart, MessageCircle, Reply, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { postApi } from '~/api'
 import { useAuth } from '~/context/AuthContext'
 import PostFormDialog from '~/components/PostFormDialog'
+import ReportDialog from '~/components/ReportDialog'
 import CommentComposer from '~/components/CommentComposer'
 import { BrandStripe, ConfirmDialog, EmptyState, RatingMark, TrackRow, trackNo } from '~/components/doc'
 import { Button } from '~/components/ui/button'
@@ -13,6 +14,8 @@ import { Avatar, Skeleton, Tabs, TabsList, TabsTrigger } from '~/components/ui/m
 import { Dialog, DialogContent } from '~/components/ui/dialog'
 import { emitPostChange, emitPostsChanged, onPostChange } from '~/utils/postEvents'
 import { dateTime, sameId, timeAgo } from '~/utils/format'
+import { isDiscussion } from '~/utils/constants'
+import { DiscussionMark } from '~/components/PostBox'
 
 function Field({ label, children }) {
   return (
@@ -46,7 +49,7 @@ function PostDetail() {
   const [params, setParams] = useSearchParams()
   const postId = params.get('post')
   const side = params.get('side') === 'B' ? 'B' : 'A'
-  const { user, askLogin } = useAuth()
+  const { user, askLogin, savedIds, toggleSave } = useAuth()
 
   const [post, setPost] = useState(null)
   const [status, setStatus] = useState('loading')
@@ -55,6 +58,7 @@ function PostDetail() {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [reporting, setReporting] = useState(false)
 
   const close = useCallback(() => {
     const next = new URLSearchParams(params)
@@ -98,6 +102,8 @@ function PostDetail() {
   const liked = user ? likes.some((id) => sameId(id, user._id)) : false
   const comments = post?.comments || []
   const isOwner = sameId(post?.author?._id, user?._id)
+  const discussion = isDiscussion(post)
+  const saved = post ? savedIds.has(String(post._id)) : false
 
   const toggleLike = async () => {
     if (!user) return askLogin('Đăng nhập để thích bài viết. Lượt thích giúp bài hữu ích được nhiều người thấy hơn.')
@@ -144,18 +150,27 @@ function PostDetail() {
     <div>
       <h2 className="hand text-balance text-[1.875rem] leading-[1.04] text-ink sm:text-[2.375rem]">{post.title}</h2>
       <div aria-hidden className="mb-4 mt-2.5 h-[3px] max-w-[360px] bg-ink" />
-      <dl className="mb-5">
-        <Field label="Bác sĩ">{post.doctor ? `BS. ${post.doctor}` : <span className="font-normal text-muted">Chưa ghi</span>}</Field>
-        <Field label="Nơi khám">{[post.workplace, post.city].filter(Boolean).join(' · ') || <span className="font-normal text-muted">Chưa ghi</span>}</Field>
-        {post.tags?.[0] && <Field label="Chuyên khoa">{post.tags[0]}</Field>}
-        <Field label="Đánh giá">
-          <RatingMark value={post.rating} />
-        </Field>
-      </dl>
+      {discussion ? (
+        <dl className="mb-5">
+          <Field label="Loại bài">
+            <DiscussionMark className="h-8 text-base" />
+          </Field>
+          {post.tags?.[0] && <Field label="Chủ đề">{post.tags[0]}</Field>}
+        </dl>
+      ) : (
+        <dl className="mb-5">
+          <Field label="Bác sĩ">{post.doctor ? `BS. ${post.doctor}` : <span className="font-normal text-muted">Chưa ghi</span>}</Field>
+          <Field label="Nơi khám">{[post.workplace, post.city].filter(Boolean).join(' · ') || <span className="font-normal text-muted">Chưa ghi</span>}</Field>
+          {post.tags?.[0] && <Field label="Chuyên khoa">{post.tags[0]}</Field>}
+          <Field label="Đánh giá">
+            <RatingMark value={post.rating} />
+          </Field>
+        </dl>
+      )}
       <div className="mb-3 flex flex-wrap items-center gap-x-2">
         <Person person={post.author} />
         <span className="text-sm text-muted" title={dateTime(post.createdAt)}>
-          kể {timeAgo(post.createdAt)}
+          {discussion ? 'đăng' : 'kể'} {timeAgo(post.createdAt)}
         </span>
       </div>
       <p className="max-w-[64ch] whitespace-pre-line text-[1.0625rem] leading-[1.7]">{post.content}</p>
@@ -164,7 +179,9 @@ function PostDetail() {
           <img src={post.imageUrl} alt="Ảnh minh hoạ của bài viết" className="max-h-[380px] w-full max-w-[560px] border-2 border-ink object-cover" />
         </button>
       )}
-      <p className="mt-5 max-w-[64ch] text-sm text-muted">Đây là trải nghiệm cá nhân của người bệnh, không thay cho lời khuyên của bác sĩ.</p>
+      <p className="mt-5 max-w-[64ch] text-sm text-muted">
+        {discussion ? 'Đây là chia sẻ cá nhân trong cộng đồng, không thay cho lời khuyên của bác sĩ.' : 'Đây là trải nghiệm cá nhân của người bệnh, không thay cho lời khuyên của bác sĩ.'}
+      </p>
       <div className="mt-5 flex flex-wrap gap-2 border-t border-rule pt-4">
         <Button variant={liked ? 'destructive' : 'outline'} onClick={toggleLike} aria-pressed={liked}>
           <Heart className={liked ? 'fill-current' : ''} />
@@ -173,11 +190,18 @@ function PostDetail() {
         <Button variant="outline" onClick={() => setSide('B')}>
           <MessageCircle /> Xem <span className="tabular">{comments.length}</span> bình luận
         </Button>
+        <Button variant="outline" onClick={() => toggleSave(post)} aria-pressed={saved}>
+          <Bookmark className={saved ? 'fill-current' : ''} />
+          {saved ? 'Đã lưu' : 'Lưu bài'}
+        </Button>
+        {/* Chỉ báo cáo được bài của người khác; khách được mời đăng nhập trước */}
         {!isOwner && !user?.isAdmin && (
-          <Button asChild variant="ghost" className="sm:ml-auto">
-            <Link to={`/lien-he?topic=report_post&post=${post._id}`} className="no-underline">
-              <Flag /> Báo cáo bài viết
-            </Link>
+          <Button
+            variant="ghost"
+            className="sm:ml-auto"
+            onClick={() => (user ? setReporting(true) : askLogin('Đăng nhập để báo cáo bài viết sai hoặc vi phạm. Người viết không biết ai đã báo cáo.'))}
+          >
+            <Flag /> Báo cáo
           </Button>
         )}
         {isOwner && (
@@ -210,7 +234,9 @@ function PostDetail() {
         </EmptyState>
       )}
       {comments.length === 0 ? (
-        <p className="text-muted">Chưa có bình luận. Nếu bạn từng khám với bác sĩ này, hãy kể thêm.</p>
+        <p className="text-muted">
+          {discussion ? 'Chưa có bình luận. Hãy là người đầu tiên trả lời thảo luận này.' : 'Chưa có bình luận. Nếu bạn từng khám với bác sĩ này, hãy kể thêm.'}
+        </p>
       ) : (
         <ol>
           {comments.map((comment, index) => (
@@ -280,7 +306,7 @@ function PostDetail() {
               <BrandStripe className="w-10" />
               <div className="flex flex-1 items-center overflow-hidden py-4">
                 <span className="hand max-h-[420px] overflow-hidden text-ellipsis whitespace-nowrap text-[1.75rem] text-ink [writing-mode:vertical-rl]">
-                  {post?.doctor ? `BS. ${post.doctor}` : 'Doc-Forum'}
+                  {discussion ? 'Thảo luận' : post?.doctor ? `BS. ${post.doctor}` : 'Doc-Forum'}
                 </span>
               </div>
             </div>
@@ -290,7 +316,7 @@ function PostDetail() {
                 <DialogPrimitive.Title className="sr-only">{post?.title || 'Chi tiết bài viết'}</DialogPrimitive.Title>
                 <Tabs value={side} onValueChange={setSide} className="flex-1">
                   <TabsList>
-                    <TabsTrigger value="A">Trải nghiệm</TabsTrigger>
+                    <TabsTrigger value="A">{discussion ? 'Bài chia sẻ' : 'Trải nghiệm'}</TabsTrigger>
                     <TabsTrigger value="B">
                       Bình luận <span className="tabular">({comments.length})</span>
                     </TabsTrigger>
@@ -341,6 +367,7 @@ function PostDetail() {
           </ConfirmDialog>
         </>
       )}
+      {!isOwner && <ReportDialog post={reporting ? post : null} onClose={() => setReporting(false)} />}
     </>
   )
 }

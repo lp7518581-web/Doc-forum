@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Eye, Flag, Search, Trash2 } from 'lucide-react'
+import { Check, Eye, Flag, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { adminApi } from '~/api'
 import { EmptyState, RatingMark } from '~/components/doc'
@@ -8,7 +8,8 @@ import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog'
 import { FieldHint, Label, Textarea } from '~/components/ui/input'
 import { Avatar, Skeleton, Tabs, TabsList, TabsTrigger } from '~/components/ui/misc'
-import { dayMonthYear } from '~/utils/format'
+import { dayMonthYear, timeAgo } from '~/utils/format'
+import { REPORT_REASON_LABEL } from '~/utils/constants'
 import { emitPostsChanged } from '~/utils/postEvents'
 import { AdminTitle } from './AdminLayout'
 
@@ -75,14 +76,110 @@ function RemoveDialog({ post, onClose, onRemoved }) {
   )
 }
 
+/* Hộp xem báo cáo của một bài: ai báo, lý do gì, lúc nào; giữ bài (đóng báo cáo) hoặc chuyển sang gỡ bài */
+function ReportsDialog({ post, onClose, onDismissed, onRemove }) {
+  const [reports, setReports] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!post) return
+    let alive = true
+    setReports(null)
+    setError('')
+    adminApi
+      .postReports(post._id)
+      .then((res) => alive && setReports(res.reports || []))
+      .catch((e) => alive && setError(e.message))
+    return () => {
+      alive = false
+    }
+  }, [post])
+
+  const open = reports?.filter((r) => r.status === 'open') || []
+  const done = reports?.filter((r) => r.status !== 'open') || []
+
+  const dismiss = async () => {
+    setBusy(true)
+    try {
+      await adminApi.dismissReports(post._id)
+      toast.success('Đã giữ bài và báo kết quả cho người báo cáo.')
+      onDismissed(post._id)
+    } catch (e) {
+      toast.error(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const row = (r) => (
+    <li key={r._id} className="border-b border-rule py-2.5 last:border-b-0">
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-semibold">{REPORT_REASON_LABEL[r.reason] || 'Lý do khác'}</span>
+        <span className="text-sm text-muted">
+          {r.reporter?.name || 'Người dùng'} · {timeAgo(r.createdAt)}
+          {r.status !== 'open' && ` · ${r.resolution === 'removed' ? 'đã gỡ bài' : r.resolution === 'dismissed' ? 'đã giữ bài' : 'đã xử lý'}`}
+        </span>
+      </p>
+      {r.detail && <p className="mt-0.5 whitespace-pre-line text-[0.9375rem] text-body">{r.detail}</p>}
+    </li>
+  )
+
+  return (
+    <Dialog open={Boolean(post)} onOpenChange={(next) => !next && !busy && onClose()}>
+      <DialogContent size="md" className="block max-h-[calc(100dvh-2rem)] overflow-y-auto p-6">
+        <DialogTitle>Báo cáo về bài viết</DialogTitle>
+        <DialogDescription className="mt-1.5 line-clamp-2">
+          “{post?.title}” của {post?.author?.name || 'người dùng'}
+        </DialogDescription>
+
+        {error && <p className="mt-4 text-mark">{error}</p>}
+        {!reports && !error && (
+          <div className="mt-4 space-y-2">
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+          </div>
+        )}
+        {reports && (
+          <>
+            <h3 className="hand mt-5 text-[1.125rem] text-ink">Đang chờ xử lý ({open.length})</h3>
+            {open.length ? <ul>{open.map(row)}</ul> : <p className="mt-1 text-muted">Không còn báo cáo nào đang mở.</p>}
+            {done.length > 0 && (
+              <>
+                <h3 className="hand mt-5 text-[1.125rem] text-ink-faded">Đã xử lý ({done.length})</h3>
+                <ul className="text-muted">{done.map(row)}</ul>
+              </>
+            )}
+          </>
+        )}
+
+        <p className="mt-5 text-sm text-muted">Giữ bài: đóng các báo cáo đang mở và báo cho người báo cáo rằng bài được giữ lại. Gỡ bài: người viết nhận lý do, người báo cáo nhận kết quả.</p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={busy} className="mr-auto">
+            Đóng
+          </Button>
+          <Button variant="outline" onClick={dismiss} disabled={busy || !open.length}>
+            <Check /> {busy ? 'Đang lưu…' : 'Giữ bài'}
+          </Button>
+          <Button variant="destructive" onClick={() => onRemove(post)} disabled={busy}>
+            <Trash2 /> Gỡ bài
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function AdminPosts() {
-  const [, setParams] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [posts, setPosts] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState('all')
+  // Thông báo "có báo cáo mới" mở thẳng tab Bị báo cáo (?loc=bao-cao)
+  const [filter, setFilter] = useState(() => (params.get('loc') === 'bao-cao' ? 'reported' : 'all'))
   const [removing, setRemoving] = useState(null)
+  const [viewingReports, setViewingReports] = useState(null)
 
   useEffect(() => {
     let alive = true
@@ -161,16 +258,26 @@ function AdminPosts() {
                     {p.title || '(Không có tiêu đề)'}
                   </button>
                   <p className="truncate text-sm text-muted">
-                    BS. {p.doctor || 'chưa ghi tên'}
-                    {[p.workplace, p.city].filter(Boolean).map((x) => `\u00a0· ${x}`)}
+                    {p.kind === 'discussion' ? (
+                      <>Thảo luận{p.tags?.[0] && `\u00a0· ${p.tags[0]}`}</>
+                    ) : (
+                      <>
+                        BS. {p.doctor || 'chưa ghi tên'}
+                        {[p.workplace, p.city].filter(Boolean).map((x) => `\u00a0· ${x}`)}
+                      </>
+                    )}
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted tabular">
                     <span>{p.likesCount} thích</span>
                     <span>{p.commentsCount} bình luận</span>
                     {p.reports > 0 && (
-                      <span className="inline-flex items-center gap-1 border-[1.5px] border-mark px-1.5 font-semibold text-mark">
-                        <Flag aria-hidden className="size-3.5" /> {p.reports} báo cáo
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setViewingReports(p)}
+                        className="inline-flex min-h-7 items-center gap-1 border-[1.5px] border-mark px-1.5 font-semibold text-mark hover:bg-mark-wash"
+                      >
+                        <Flag aria-hidden className="size-3.5" /> {p.reports} báo cáo · xem lý do
+                      </button>
                     )}
                   </p>
                 </div>
@@ -184,7 +291,7 @@ function AdminPosts() {
                   </span>
                 </div>
                 <div className="max-lg:hidden">
-                  <RatingMark value={p.rating} showStars={false} />
+                  {p.kind === 'discussion' ? <span className="text-sm text-muted">Không chấm</span> : <RatingMark value={p.rating} showStars={false} />}
                 </div>
                 <span className="text-sm text-muted tabular max-lg:hidden">{dayMonthYear(p.createdAt)}</span>
                 <div className="-ml-3 flex gap-1 lg:ml-0 lg:justify-end">
@@ -201,6 +308,18 @@ function AdminPosts() {
         </div>
       )}
 
+      <ReportsDialog
+        post={viewingReports}
+        onClose={() => setViewingReports(null)}
+        onDismissed={(id) => {
+          setViewingReports(null)
+          setPosts((prev) => prev.map((p) => (p._id === id ? { ...p, reports: 0 } : p)))
+        }}
+        onRemove={(post) => {
+          setViewingReports(null)
+          setRemoving(post)
+        }}
+      />
       <RemoveDialog
         key={removing?._id}
         post={removing}

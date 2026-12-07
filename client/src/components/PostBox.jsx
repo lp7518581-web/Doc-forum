@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
-import { Heart, Hospital, MessageCircle, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Bookmark, Flag, Heart, Hospital, MessageCircle, MessagesSquare, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/misc'
 import { BrandStripe, RatingMark, SpecialtyTag } from '~/components/doc'
 import { cn } from '~/lib/utils'
 import { sameId, timeAgo } from '~/utils/format'
+import { isDiscussion } from '~/utils/constants'
 
 // Nơi khám bấm được để lọc bảng tin; chạy như chữ thường, dấu "·" dính chữ trước
 function Place({ post, onFilterPlace }) {
@@ -36,14 +37,48 @@ function Place({ post, onFilterPlace }) {
   ))
 }
 
+// Nhãn trên của bài thảo luận: không có điểm, chỉ ghi loại bài.
+// compact: màn hình hẹp chỉ còn biểu tượng (chữ vẫn đọc được bằng trình đọc màn hình) để nhãn trên không tràn
+export function DiscussionMark({ className, compact = false }) {
+  return (
+    <span
+      title="Bài thảo luận"
+      className={cn('hand inline-flex h-9 shrink-0 items-center gap-2 border-[1.5px] border-ink px-2.5 text-[1.0625rem] leading-none text-ink', compact && 'max-sm:w-9 max-sm:justify-center max-sm:px-0', className)}
+    >
+      <MessagesSquare aria-hidden className="size-[18px] shrink-0" strokeWidth={1.75} />
+      <span className={cn(compact && 'max-sm:sr-only')}>Thảo luận</span>
+    </span>
+  )
+}
+
+// Nút lưu bài (đánh dấu trang): dùng chung cho thẻ bài và hộp chi tiết
+export function SaveToggle({ saved, onToggle, disabled, className }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-pressed={saved}
+      aria-label={saved ? 'Bỏ lưu bài' : 'Lưu bài'}
+      title={saved ? 'Bỏ lưu bài' : 'Lưu bài để đọc lại'}
+      onClick={onToggle}
+      className={cn('grid size-11 place-items-center text-ink transition-colors hover:bg-ink-wash', className)}
+    >
+      <Bookmark className={cn('size-5', saved && 'fill-current')} />
+    </button>
+  )
+}
+
 // Một bài = một bìa băng: nhãn trên (điểm, số liệu, sọc đỏ), tiêu đề viết tay, dòng bác sĩ, chân thẻ tác giả.
-function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, onDelete, preview = false }) {
+// Bài thảo luận: nhãn "Thảo luận" thay cho điểm, không có dòng bác sĩ / nơi khám.
+function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, onDelete, saved = false, onSave, onReport, preview = false }) {
   const reduce = useReducedMotion()
   const likes = post.likes || []
   const liked = currentUserId ? likes.some((id) => sameId(id, currentUserId)) : false
   const commentCount = Array.isArray(post.comments) ? post.comments.length : post.comments || 0
   const isOwner = !preview && sameId(post.author?._id, currentUserId)
+  const canReport = !preview && !isOwner && Boolean(onReport)
   const specialty = post.tags?.[0]
+  const discussion = isDiscussion(post)
 
   return (
     <motion.article
@@ -59,7 +94,7 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
     >
       {/* Nhãn trên */}
       <div className="mx-1.5 flex items-center gap-3 border-b-[1.5px] border-ink px-3.5 pb-2.5 pt-3.5 sm:px-4">
-        <RatingMark value={post.rating} />
+        {discussion ? <DiscussionMark compact /> : <RatingMark value={post.rating} />}
         <span className="hand ml-auto whitespace-nowrap text-base text-ink-faded tabular">
           {commentCount} bình luận · {likes.length} thích
         </span>
@@ -78,14 +113,16 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
               </button>
             )}
           </h3>
-          <p className="mt-2 flex items-start gap-1.5 text-base leading-snug text-body">
-            <Hospital aria-hidden className="mt-[3px] size-[18px] shrink-0 text-ink" />
-            <span>
-              <strong className="font-bold">{post.doctor ? `BS. ${post.doctor}` : 'Chưa ghi tên bác sĩ'}</strong>
-              <Place post={post} onFilterPlace={preview ? null : onFilterPlace} />
-            </span>
-          </p>
-          {post.content && <p className="mt-2 line-clamp-2 max-w-[62ch] text-base text-muted">{post.content}</p>}
+          {!discussion && (
+            <p className="mt-2 flex items-start gap-1.5 text-base leading-snug text-body">
+              <Hospital aria-hidden className="mt-[3px] size-[18px] shrink-0 text-ink" />
+              <span>
+                <strong className="font-bold">{post.doctor ? `BS. ${post.doctor}` : 'Chưa ghi tên bác sĩ'}</strong>
+                <Place post={post} onFilterPlace={preview ? null : onFilterPlace} />
+              </span>
+            </p>
+          )}
+          {post.content && <p className={cn('mt-2 max-w-[62ch] text-base', discussion ? 'line-clamp-3 text-body' : 'line-clamp-2 text-muted')}>{post.content}</p>}
           {specialty && <SpecialtyTag className="mt-2.5">{specialty}</SpecialtyTag>}
         </div>
         {post.imageUrl && (
@@ -128,18 +165,28 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
           <button type="button" disabled={preview} aria-label="Mở bình luận" title="Bình luận" onClick={() => onOpen?.(post, 'B')} className="grid size-11 place-items-center text-ink transition-colors hover:bg-ink-wash">
             <MessageCircle className="size-5" />
           </button>
-          {isOwner && (
+          <SaveToggle saved={saved} disabled={preview} onToggle={() => onSave?.(post)} />
+          {/* Bài của mình: sửa / xoá. Bài người khác: báo cáo (không có onReport — vd. quản trị viên — thì không hiện) */}
+          {(isOwner || canReport) && (
             <DropdownMenu>
               <DropdownMenuTrigger aria-label="Tuỳ chọn bài viết" className="grid size-11 place-items-center text-ink hover:bg-ink-wash">
                 <MoreVertical className="size-5" />
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem onSelect={() => onEdit?.(post)}>
-                  <Pencil /> Sửa bài
-                </DropdownMenuItem>
-                <DropdownMenuItem destructive onSelect={() => onDelete?.(post)}>
-                  <Trash2 /> Xoá bài
-                </DropdownMenuItem>
+                {isOwner ? (
+                  <>
+                    <DropdownMenuItem onSelect={() => onEdit?.(post)}>
+                      <Pencil /> Sửa bài
+                    </DropdownMenuItem>
+                    <DropdownMenuItem destructive onSelect={() => onDelete?.(post)}>
+                      <Trash2 /> Xoá bài
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <DropdownMenuItem destructive onSelect={() => onReport(post)}>
+                    <Flag /> Báo cáo bài
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}

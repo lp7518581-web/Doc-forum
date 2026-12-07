@@ -13,22 +13,23 @@ import { FieldHint, Input, Label, Textarea } from '~/components/ui/input'
 import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
 import { Skeleton } from '~/components/ui/misc'
 import { Select, SelectItem } from '~/components/ui/select'
-import { CONTACT_TOPICS } from '~/utils/constants'
+import { CONTACT_TOPICS_SELECTABLE } from '~/utils/constants'
 import { timeAgo } from '~/utils/format'
 
 const EMPTY = { topic: 'feedback', subject: '', message: '' }
 
-// Mẫu điền sẵn khi đi từ nút "Báo cáo bài viết" (?topic=report_post&post=<id>)
+// Mẫu điền sẵn khi đi từ trợ lý lúc trợ lý chưa trả lời được (?tu=tro-ly&q=<câu hỏi>).
+// Báo cáo bài viết không đi qua đây nữa: người dùng báo cáo ngay trên bài.
 const prefill = (params) => {
-  if (params.get('topic') !== 'report_post') return EMPTY
-  return { topic: 'report_post', subject: 'Báo cáo một bài viết', message: '' }
+  if (params.get('tu') !== 'tro-ly') return EMPTY
+  const q = (params.get('q') || '').slice(0, 500)
+  return { topic: 'other', subject: 'Câu hỏi trợ lý chưa trả lời được', message: q }
 }
 
 function ContactForm({ onSent }) {
   const [params, setParams] = useSearchParams()
   const [form, setForm] = useState(() => prefill(params))
   const [sending, setSending] = useState(false)
-  const postId = params.get('post')
   const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }))
 
   const submit = async (e) => {
@@ -36,7 +37,7 @@ function ContactForm({ onSent }) {
     if (sending) return
     setSending(true)
     try {
-      const { ticket } = await contactApi.create({ ...form, postId: form.topic === 'report_post' ? postId : undefined })
+      const { ticket } = await contactApi.create(form)
       toast.success('Đã gửi cho quản trị viên. Bạn sẽ nhận thông báo khi có trả lời.')
       setForm(EMPTY)
       onSent(ticket)
@@ -45,6 +46,8 @@ function ContactForm({ onSent }) {
           const next = new URLSearchParams(prev)
           next.delete('topic')
           next.delete('post')
+          next.delete('tu')
+          next.delete('q')
           return next
         },
         { replace: true }
@@ -64,13 +67,13 @@ function ContactForm({ onSent }) {
       <div>
         <Label htmlFor="contact-topic">Chủ đề</Label>
         <Select id="contact-topic" label="Chủ đề" floating={false} value={form.topic} onValueChange={(v) => set('topic')(v || 'other')} className="mt-1.5">
-          {CONTACT_TOPICS.map((t) => (
+          {CONTACT_TOPICS_SELECTABLE.map((t) => (
             <SelectItem key={t.value} value={t.value}>
               {t.label}
             </SelectItem>
           ))}
         </Select>
-        {form.topic === 'report_post' && postId && <FieldHint>Bài viết bạn đang xem sẽ được gửi kèm để quản trị viên kiểm tra.</FieldHint>}
+        <FieldHint>Muốn báo cáo một bài viết? Bấm “Báo cáo” ngay trên bài đó.</FieldHint>
       </div>
       <div>
         <Label htmlFor="contact-subject">Tiêu đề</Label>
@@ -83,7 +86,7 @@ function ContactForm({ onSent }) {
           value={form.message}
           onChange={(e) => set('message')(e.target.value)}
           maxLength={4000}
-          placeholder={form.topic === 'report_post' ? 'Bài viết sai hoặc vi phạm ở điểm nào?' : 'Bạn cần quản trị viên hỗ trợ gì?'}
+          placeholder="Bạn cần quản trị viên hỗ trợ gì?"
           className="mt-1.5 min-h-36"
         />
         <FieldHint>Tối thiểu 10 ký tự. Đừng gửi số điện thoại, số CCCD hay hồ sơ bệnh án.</FieldHint>
@@ -161,7 +164,7 @@ function Contact() {
         <h1 className="hand text-balance text-[2.375rem] leading-[0.98] text-ink sm:text-[3.25rem]">Liên hệ quản trị viên</h1>
         <div aria-hidden className="mb-3 mt-2.5 h-1 w-28 bg-ink sm:w-40" />
         <p className="max-w-[62ch] text-pretty text-muted">
-          Góp ý, báo cáo bài viết sai hoặc vi phạm, hay gặp lỗi khi dùng Doc Forum. Quản trị viên trả lời ngay trên trang này và bạn sẽ nhận thông báo.
+          Góp ý, báo lỗi hay hỏi về tài khoản. Quản trị viên trả lời ngay trên trang này và bạn sẽ nhận thông báo. Muốn báo cáo một bài viết, hãy bấm “Báo cáo” ngay trên bài đó.
         </p>
       </div>
 

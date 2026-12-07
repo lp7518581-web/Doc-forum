@@ -1,9 +1,7 @@
 import express from 'express'
 import { requireAdmin, verifyFirebaseToken } from '~/middlewares/firebaseAuth'
 import { CONTACT_STATUSES, CONTACT_TOPICS, ContactModel } from '~/models/contactModel'
-import { UserModel } from '~/models/user'
-import { env } from '~/config/environment.js'
-import { notify, snippet } from '~/services/notificationService'
+import { notify, notifyAdmins, snippet } from '~/services/notificationService'
 import { emitToAdmins, emitToUser } from '~/sockets/realtime'
 
 const router = express.Router()
@@ -14,16 +12,6 @@ const clean = (value, max) => String(value || '').replace(/\r\n/g, '\n').trim().
 
 // Người dùng xem được yêu cầu của mình; quản trị viên xem được tất cả
 const canSee = (ticket, user) => ticket && (user.isAdmin || ticket.userId === String(user._id))
-
-// Báo cho các quản trị viên (lưu thông báo + đẩy realtime)
-const notifyAdmins = async (items, fromUser) => {
-  if (!env.ADMIN_EMAILS.length) return
-  const admins = await UserModel.findManyByEmails(env.ADMIN_EMAILS)
-  await notify(
-    admins.map((a) => ({ ...items, userId: a._id })),
-    fromUser
-  )
-}
 
 // Báo cho hai phía làm mới danh sách
 const broadcast = (ticket) => {

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth'
 import { toast } from 'sonner'
 import { auth, provider } from '~/firebase'
-import { authApi } from '~/api'
+import { authApi, postApi } from '~/api'
 import LoginDialog from '~/components/LoginDialog'
 
 const AuthContext = createContext(null)
@@ -13,6 +13,7 @@ export function AuthProvider({ children }) {
   const [status, setStatus] = useState('loading') // loading | ready
   const [isSigningIn, setIsSigningIn] = useState(false)
   const [loginReason, setLoginReason] = useState(null) // null = hộp giải thích đang đóng
+  const [savedIds, setSavedIds] = useState(() => new Set()) // id các bài đã lưu (cả đánh giá lẫn thảo luận)
 
   // Firebase là nguồn sự thật về phiên đăng nhập; mỗi lần đổi phiên thì đồng bộ với backend.
   useEffect(() => {
@@ -20,6 +21,7 @@ export function AuthProvider({ children }) {
       if (!fbUser) {
         setFirebaseUser(null)
         setUser(null)
+        setSavedIds(new Set())
         setStatus('ready')
         return
       }
@@ -31,6 +33,7 @@ export function AuthProvider({ children }) {
         })
         setFirebaseUser(fbUser)
         setUser(backendUser)
+        setSavedIds(new Set((backendUser?.savedPosts || []).map(String)))
       } catch (error) {
         setFirebaseUser(null)
         setUser(null)
@@ -66,9 +69,37 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => signOut(auth), [])
 
+  // Lưu / bỏ lưu một bài: cập nhật ngay trên giao diện, lỗi thì trả lại trạng thái cũ
+  const toggleSave = useCallback(
+    async (post) => {
+      if (!user) return askLogin('Đăng nhập để lưu bài viết và đọc lại sau trong mục Bài đã lưu.')
+      const id = String(post._id)
+      const wasSaved = savedIds.has(id)
+      const flip = (saved) =>
+        setSavedIds((prev) => {
+          const next = new Set(prev)
+          if (saved) next.add(id)
+          else next.delete(id)
+          return next
+        })
+      flip(!wasSaved)
+      try {
+        await postApi.toggleSave(id)
+        toast.success(wasSaved ? 'Đã bỏ lưu bài viết.' : 'Đã lưu. Xem lại trong mục Bài đã lưu.')
+      } catch (error) {
+        flip(wasSaved)
+        toast.error(error.message)
+      }
+    },
+    [user, savedIds, askLogin]
+  )
+
+  // Trang Bài đã lưu lấy danh sách mới nhất từ máy chủ (có thể đã lưu ở thiết bị khác)
+  const syncSaved = useCallback((ids = []) => setSavedIds(new Set(ids.map(String))), [])
+
   const value = useMemo(
-    () => ({ user, firebaseUser, status, isSigningIn, login, askLogin, logout }),
-    [user, firebaseUser, status, isSigningIn, login, askLogin, logout]
+    () => ({ user, firebaseUser, status, isSigningIn, login, askLogin, logout, savedIds, toggleSave, syncSaved }),
+    [user, firebaseUser, status, isSigningIn, login, askLogin, logout, savedIds, toggleSave, syncSaved]
   )
 
   return (

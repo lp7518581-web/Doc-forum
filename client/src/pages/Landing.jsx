@@ -80,7 +80,7 @@ function Landing() {
 
   const countBySpecialty = useMemo(() => {
     const map = {}
-    ;(posts || []).forEach((p) => p.tags?.forEach((t) => (map[t] = (map[t] || 0) + 1)))
+    ;(posts || []).filter((p) => p.kind !== 'discussion').forEach((p) => p.tags?.forEach((t) => (map[t] = (map[t] || 0) + 1)))
     return map
   }, [posts])
 

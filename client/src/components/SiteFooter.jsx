@@ -19,6 +19,9 @@ function SiteFooter() {
           <Link to="/forum" className="no-underline hover:underline">
             Bảng tin
           </Link>
+          <Link to="/tro-ly" className="no-underline hover:underline">
+            Trợ lý
+          </Link>
           <Link to="/lien-he" className="no-underline hover:underline">
             Liên hệ
           </Link>

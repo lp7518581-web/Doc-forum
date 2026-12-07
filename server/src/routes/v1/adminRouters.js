@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb'
 import { GET_DB } from '~/config/mongodb.js'
 import { requireAdmin, verifyFirebaseToken } from '~/middlewares/firebaseAuth'
 import { DoctorModel } from '~/models/doctorModel'
+import { ReportModel } from '~/models/reportModel'
 import { isAdminEmail } from '~/utils/admin'
 import { notify, snippet } from '~/services/notificationService'
 import { emitToUser } from '~/sockets/realtime'
@@ -16,7 +17,7 @@ const db = () => GET_DB()
 // GET /v1/admin/posts — mọi bài viết (bản gọn) + số báo cáo chưa xử lý của từng bài
 router.get('/posts', async (req, res) => {
   try {
-    const [posts, reports] = await Promise.all([
+    const [posts, reports, postReports] = await Promise.all([
       db()
         .collection('posts')
         .aggregate([
@@ -28,6 +29,7 @@ router.get('/posts', async (req, res) => {
               workplace: 1,
               city: 1,
               rating: 1,
+              kind: 1,
               tags: 1,
               createdAt: 1,
               author: 1,
@@ -43,9 +45,12 @@ router.get('/posts', async (req, res) => {
           { $match: { topic: 'report_post', postId: { $exists: true }, status: { $ne: 'resolved' } } },
           { $group: { _id: '$postId', count: { $sum: 1 } } }
         ])
-        .toArray()
+        .toArray(),
+      ReportModel.openCounts()
     ])
-    const reportMap = Object.fromEntries(reports.map((r) => [String(r._id), r.count]))
+    // Báo cáo gửi ngay trên bài (post_reports) + báo cáo cũ gửi qua trang Liên hệ
+    const reportMap = { ...postReports }
+    reports.forEach((r) => (reportMap[String(r._id)] = (reportMap[String(r._id)] || 0) + r.count))
     return res.json({
       posts: posts.map((p) => ({
         ...p,
@@ -70,10 +75,19 @@ router.delete('/posts/:id', async (req, res) => {
 
     await db().collection('posts').deleteOne({ _id })
     await DoctorModel.recompute(post.doctor)
-    // Báo cáo về bài này coi như đã xử lý xong
+    // Báo cáo về bài này coi như đã xử lý xong; người báo cáo được báo kết quả
     await db()
       .collection('contacts')
       .updateMany({ topic: 'report_post', postId: _id, status: { $ne: 'resolved' } }, { $set: { status: 'resolved', updatedAt: new Date(), unreadForUser: true } })
+    const reporters = await ReportModel.resolveByPost(_id, 'removed')
+    await notify(
+      reporters.map((r) => ({
+        userId: r._id,
+        type: 'report_result',
+        message: `Bài viết “${snippet(post.title, 50)}” bạn báo cáo đã được quản trị viên gỡ. Cảm ơn bạn đã giúp diễn đàn chính xác hơn.`
+      })),
+      req.user
+    )
 
     const reason = String(req.body?.reason || '').trim().slice(0, 300)
     if (post.author?._id) {
@@ -93,6 +107,58 @@ router.delete('/posts/:id', async (req, res) => {
   } catch (error) {
     console.error('❌ admin delete post:', error)
     return res.status(500).json({ message: 'Lỗi máy chủ khi gỡ bài viết.' })
+  }
+})
+
+// GET /v1/admin/posts/:id/reports — mọi báo cáo về một bài (gửi trên bài + gửi qua Liên hệ trước đây)
+router.get('/posts/:id/reports', async (req, res) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'ID bài viết không hợp lệ.' })
+    const _id = new ObjectId(req.params.id)
+    const [reports, tickets] = await Promise.all([
+      ReportModel.listByPost(_id),
+      db().collection('contacts').find({ topic: 'report_post', postId: _id }).sort({ createdAt: -1 }).toArray()
+    ])
+    const legacy = tickets.map((t) => ({
+      _id: String(t._id),
+      postId: String(t.postId),
+      reporter: { _id: String(t.userId), name: t.user?.name || 'Người dùng', avatar: t.user?.avatar || '' },
+      reason: 'contact',
+      detail: [t.subject, t.message].filter(Boolean).join(': '),
+      status: t.status === 'resolved' ? 'resolved' : 'open',
+      createdAt: t.createdAt,
+      ticketId: String(t._id)
+    }))
+    return res.json({ reports: [...reports, ...legacy].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)) })
+  } catch (error) {
+    console.error('❌ admin post reports:', error)
+    return res.status(500).json({ message: 'Lỗi máy chủ khi tải báo cáo.' })
+  }
+})
+
+// POST /v1/admin/posts/:id/reports/dismiss — xem xong, giữ bài: đóng báo cáo và báo cho người đã báo cáo
+router.post('/posts/:id/reports/dismiss', async (req, res) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'ID bài viết không hợp lệ.' })
+    const _id = new ObjectId(req.params.id)
+    const post = await db().collection('posts').findOne({ _id }, { projection: { title: 1 } })
+    const reporters = await ReportModel.resolveByPost(_id, 'dismissed')
+    await db()
+      .collection('contacts')
+      .updateMany({ topic: 'report_post', postId: _id, status: { $ne: 'resolved' } }, { $set: { status: 'resolved', updatedAt: new Date(), unreadForUser: true } })
+    await notify(
+      reporters.map((r) => ({
+        userId: r._id,
+        type: 'report_result',
+        postId: _id,
+        message: `Quản trị viên đã xem báo cáo của bạn về bài “${snippet(post?.title || 'bài viết', 50)}” và quyết định giữ lại bài. Cảm ơn bạn đã báo.`
+      })),
+      req.user
+    )
+    return res.json({ message: 'Đã đóng các báo cáo, bài viết được giữ lại.' })
+  } catch (error) {
+    console.error('❌ admin dismiss reports:', error)
+    return res.status(500).json({ message: 'Lỗi máy chủ.' })
   }
 })
 

@@ -15,7 +15,7 @@ export const DoctorModel = {
     const db = GET_DB()
     const collection = db.collection(DOCTOR_COLLECTION_NAME)
     const posts = await db.collection(POST_COLLECTION_NAME)
-      .find({ doctor: name })
+      .find({ doctor: name, kind: { $ne: 'discussion' } })
       .sort({ createdAt: -1 })
       .toArray()
 
@@ -87,6 +87,6 @@ export const DoctorModel = {
     const doctor = await db.collection(DOCTOR_COLLECTION_NAME).findOne({ _id: new ObjectId(doctorId) })
     if (!doctor) return []
 
-    return await db.collection(POST_COLLECTION_NAME).find({ doctor: doctor.doctor }).toArray()
+    return await db.collection(POST_COLLECTION_NAME).find({ doctor: doctor.doctor, kind: { $ne: 'discussion' } }).toArray()
   }
 }

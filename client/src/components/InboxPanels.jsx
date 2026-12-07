@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, CheckCheck, Heart, LifeBuoy, MessageCircle, UserCheck, X } from 'lucide-react'
+import { Check, CheckCheck, Flag, Heart, LifeBuoy, MessageCircle, UserCheck, X } from 'lucide-react'
 import { friendApi } from '~/api'
 import { Button } from '~/components/ui/button'
 import { Avatar, Skeleton } from '~/components/ui/misc'
@@ -16,7 +16,17 @@ function Heading({ children, value }) {
 }
 
 // Biểu tượng nhỏ ở góc avatar cho biết loại tương tác
-const TYPE_ICON = { post_like: Heart, post_comment: MessageCircle, comment_reply: MessageCircle, friend_request_accepted: UserCheck, contact_new: LifeBuoy, contact_reply: LifeBuoy, contact_status: LifeBuoy }
+const TYPE_ICON = {
+  post_like: Heart,
+  post_comment: MessageCircle,
+  comment_reply: MessageCircle,
+  friend_request_accepted: UserCheck,
+  contact_new: LifeBuoy,
+  contact_reply: LifeBuoy,
+  contact_status: LifeBuoy,
+  post_report: Flag,
+  report_result: Flag
+}
 
 // Thông báo: lời mời kết bạn + hoạt động
 export function InboxPanel({ inbox, onOpenPost, onOpenProfile }) {

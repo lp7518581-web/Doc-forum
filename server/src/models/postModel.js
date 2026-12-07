@@ -4,6 +4,22 @@ import { ObjectId } from 'mongodb'
 
 const POST_COLLECTION_NAME = 'posts'
 
+// Hai loại bài: 'review' = kể trải nghiệm khám có bác sĩ + chấm sao (bài cũ không có trường kind cũng là review),
+// 'discussion' = thảo luận / chia sẻ chung, không bác sĩ, không chấm sao, chỉ bình luận.
+export const POST_KINDS = ['review', 'discussion']
+export const kindOf = (post) => (post?.kind === 'discussion' ? 'discussion' : 'review')
+const REVIEW_FIELDS = ['title', 'content', 'imageUrl', 'doctor', 'workplace', 'city', 'rating', 'tags']
+const DISCUSSION_FIELDS = ['title', 'content', 'imageUrl', 'tags']
+
+// Chỉ giữ các trường hợp lệ với loại bài, để bài thảo luận không bao giờ mang điểm hay tên bác sĩ
+export const pickPostFields = (kind, data = {}) => {
+  const out = {}
+  for (const field of kind === 'discussion' ? DISCUSSION_FIELDS : REVIEW_FIELDS) {
+    if (data[field] !== undefined) out[field] = data[field]
+  }
+  return out
+}
+
 export const PostModel = {
   async createNew(data) {
     const newData = {
@@ -142,6 +158,15 @@ export const PostModel = {
         _id: newReply.user._id.toString()
       }
     }
+  },
+
+  // Bài đã lưu của một người, theo thứ tự lưu mới nhất trước; bài đã bị xoá thì tự bỏ qua
+  async findManyByIds(ids = []) {
+    const objectIds = ids.filter((id) => ObjectId.isValid(String(id))).map((id) => new ObjectId(String(id)))
+    if (!objectIds.length) return []
+    const posts = await GET_DB().collection(POST_COLLECTION_NAME).find({ _id: { $in: objectIds } }).toArray()
+    const byId = new Map(posts.map((p) => [String(p._id), p]))
+    return objectIds.map((id) => byId.get(String(id))).filter(Boolean)
   },
 
   async getTopPosts (limit = 5) {
@@ -287,11 +312,8 @@ export const PostModel = {
     if (!post) throw new Error('NOT_FOUND')
     if (post.author._id.toString() !== userId) throw new Error('FORBIDDEN')
 
-    const EDITABLE_FIELDS = ['title', 'content', 'imageUrl', 'doctor', 'workplace', 'city', 'rating', 'tags']
-    const update = { updatedAt: new Date() }
-    for (const field of EDITABLE_FIELDS) {
-      if (data[field] !== undefined) update[field] = data[field]
-    }
+    // Loại bài cố định từ lúc đăng; chỉ sửa các trường của đúng loại đó
+    const update = { ...pickPostFields(kindOf(post), data), updatedAt: new Date() }
 
     await db.collection(POST_COLLECTION_NAME).updateOne({ _id: new ObjectId(postId) }, { $set: update })
     return this.findById(postId)

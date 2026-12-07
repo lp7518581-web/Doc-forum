@@ -10,6 +10,7 @@ import { messagesRoute } from './messageRouters.js'
 import { doctorRoutes } from './doctorRouters.js'
 import { contactRouter } from './contactRouters.js'
 import { adminRouter } from './adminRouters.js'
+import { assistantRouter } from './assistantRouters.js'
 const router = express.Router()
 
 router.get('/status', (req, res) => {
@@ -28,5 +29,6 @@ router.use('/messages', messagesRoute)
 router.use('/doctors', doctorRoutes)
 router.use('/contacts', contactRouter)
 router.use('/admin', adminRouter)
+router.use('/assistant', assistantRouter)
 
 export const APIs_v1 = router

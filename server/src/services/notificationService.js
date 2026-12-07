@@ -1,6 +1,8 @@
 import { ObjectId } from 'mongodb'
 import { NotificationModel } from '~/models/notification'
 import { emitToUser } from '~/sockets/realtime'
+import { UserModel } from '~/models/user'
+import { env } from '~/config/environment.js'
 
 const toId = (value) => (value instanceof ObjectId ? value : new ObjectId(String(value)))
 
@@ -59,4 +61,14 @@ export const notify = async (items, fromUser) => {
 }
 
 // Báo client tải lại hộp thông báo (vd. có lời mời kết bạn mới, không lưu thành thông báo)
+// Gửi cùng một thông báo cho mọi quản trị viên (danh sách email trong ADMIN_EMAILS)
+export const notifyAdmins = async (item, fromUser) => {
+  if (!env.ADMIN_EMAILS?.length) return
+  const admins = await UserModel.findManyByEmails(env.ADMIN_EMAILS)
+  await notify(
+    admins.map((a) => ({ ...item, userId: a._id })),
+    fromUser
+  )
+}
+
 export const pingInbox = (userId) => emitToUser(userId, 'inbox:refresh', {})

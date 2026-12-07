@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Bell, LifeBuoy, LogOut, MessageCircle, Search, ShieldCheck, UserRound } from 'lucide-react'
+import { Bell, Bookmark, Bot, LifeBuoy, LogOut, MessageCircle, Search, ShieldCheck, UserRound } from 'lucide-react'
 import { useAuth } from '~/context/AuthContext'
 import useInbox from '~/hooks/useInbox'
 import { Wordmark } from '~/components/Brand'
@@ -86,6 +86,7 @@ function SiteHeader({ search = true }) {
           <nav aria-label="Chính" className="flex items-center max-sm:hidden">
             {[
               { to: '/forum', label: 'Bảng tin' },
+              { to: '/tro-ly', label: 'Trợ lý' },
               { to: '/lien-he', label: 'Liên hệ', count: inbox.contactUnread, hint: 'trả lời mới' }
             ].map((item) => (
                 <NavLink
@@ -164,6 +165,12 @@ function SiteHeader({ search = true }) {
                   </div>
                   <DropdownMenuItem className="mt-1" onSelect={() => navigate(`/profile/${user._id}`)}>
                     <UserRound /> Trang cá nhân
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate('/da-luu')}>
+                    <Bookmark /> Bài đã lưu
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate('/tro-ly')}>
+                    <Bot /> Hỏi trợ lý
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => navigate('/lien-he')}>
                     <LifeBuoy /> Liên hệ quản trị viên{inbox.contactUnread > 0 && <span className="ml-auto text-sm font-bold text-mark tabular">{inbox.contactUnread}</span>}

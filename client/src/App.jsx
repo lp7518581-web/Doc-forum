@@ -5,6 +5,8 @@ import Forum from './pages/Forum'
 import Profile from './pages/Profile'
 import Login from './pages/Login'
 import Contact from './pages/Contact'
+import Saved from './pages/Saved'
+import Assistant from './pages/Assistant'
 import AdminLayout, { AdminIndex } from './pages/admin/AdminLayout'
 import AdminPosts from './pages/admin/AdminPosts'
 import AdminUsers from './pages/admin/AdminUsers'
@@ -29,6 +31,8 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/profile/:userId" element={<Profile />} />
         <Route path="/lien-he" element={<Contact />} />
+        <Route path="/da-luu" element={<Saved />} />
+        <Route path="/tro-ly" element={<Assistant />} />
         {/* Khu quản trị: giao diện riêng, chỉ ba mục quản lý */}
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminIndex />} />

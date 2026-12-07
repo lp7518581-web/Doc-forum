@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { Star } from 'lucide-react'
+import { Hospital, MessagesSquare, Star } from 'lucide-react'
 import { toast } from 'sonner'
 import { postApi } from '~/api'
 import { useAuth } from '~/context/AuthContext'
@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
 import { Button } from '~/components/ui/button'
 import { FieldHint, Input, Label, Textarea } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
-import { CITIES, SPECIALTIES, WORKPLACES_BY_CITY } from '~/utils/constants'
+import { CITIES, SPECIALTIES, WORKPLACES_BY_CITY, kindOf } from '~/utils/constants'
 import { uploadImageToCloudinary } from '~/utils/uploadImage'
 import { emitPostChange, emitPostsChanged } from '~/utils/postEvents'
 import { cn } from '~/lib/utils'
@@ -17,7 +17,8 @@ import { cn } from '~/lib/utils'
 const RATING_LABELS = { 1: 'Rất tệ', 2: 'Chưa tốt', 3: 'Tạm được', 4: 'Tốt', 5: 'Rất tốt' }
 const ratingText = (v) => (v ? `${String(v).replace('.', ',')} sao · ${RATING_LABELS[Math.ceil(v)]}` : 'Chưa chấm (không bắt buộc)')
 
-const fromPost = (post) => ({
+const fromPost = (post, kind) => ({
+  kind: post ? kindOf(post) : kind === 'discussion' ? 'discussion' : 'review',
   title: post?.title || '',
   content: post?.content || '',
   doctor: post?.doctor || '',
@@ -68,12 +69,50 @@ function StarInput({ value, onChange, labelledBy }) {
   )
 }
 
-// Kể trải nghiệm mới (post = undefined) hoặc sửa bài của mình
-function PostFormDialog({ open, onClose, post }) {
+const KIND_OPTIONS = [
+  { value: 'review', icon: Hospital, title: 'Đánh giá bác sĩ', text: 'Kể một lần đi khám: bác sĩ nào, ở đâu, chấm mấy sao.' },
+  { value: 'discussion', icon: MessagesSquare, title: 'Thảo luận, chia sẻ', text: 'Hỏi cộng đồng hoặc chia sẻ kinh nghiệm. Không chấm sao, mọi người bình luận.' }
+]
+
+// Chọn loại bài khi đăng mới (sửa bài thì loại bài giữ nguyên)
+function KindPicker({ value, onChange }) {
+  return (
+    <fieldset>
+      <legend className="hand mb-1.5 text-[1.0625rem] text-ink">Bạn muốn đăng gì?</legend>
+      <div role="radiogroup" className="grid gap-2.5 sm:grid-cols-2">
+        {KIND_OPTIONS.map(({ value: v, icon: Icon, title, text }) => {
+          const active = value === v
+          return (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(v)}
+              className={cn(
+                'flex items-start gap-3 border-2 px-3.5 py-3 text-left transition-colors',
+                active ? 'border-ink bg-ink-wash outline outline-1 outline-offset-[-6px] outline-ink' : 'border-rule-strong bg-white hover:border-ink'
+              )}
+            >
+              <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-ink" strokeWidth={1.75} />
+              <span>
+                <span className="hand block text-[1.125rem] leading-tight text-ink">{title}</span>
+                <span className="mt-0.5 block text-sm text-body">{text}</span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
+// Đăng bài mới (post = undefined; kind = loại bài chọn sẵn) hoặc sửa bài của mình
+function PostFormDialog({ open, onClose, post, kind: initialKind = 'review' }) {
   const { user } = useAuth()
   const ids = { rating: useId(), workplaces: useId() }
   const editing = Boolean(post)
-  const [form, setForm] = useState(() => fromPost(post))
+  const [form, setForm] = useState(() => fromPost(post, initialKind))
   const [imageFile, setImageFile] = useState(null)
   const [preview, setPreview] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -81,17 +120,18 @@ function PostFormDialog({ open, onClose, post }) {
 
   useEffect(() => {
     if (open) {
-      setForm(fromPost(post))
+      setForm(fromPost(post, initialKind))
       setImageFile(null)
       setPreview(false)
       setTouched(false)
     }
-  }, [open, post])
+  }, [open, post, initialKind])
 
   const set = (field) => (value) => setForm((prev) => ({ ...prev, [field]: value }))
+  const discussion = form.kind === 'discussion'
   const errors = {
-    title: !form.title.trim() ? 'Hãy đặt tiêu đề cho trải nghiệm.' : '',
-    content: !form.content.trim() ? 'Hãy kể lại trải nghiệm của bạn.' : ''
+    title: !form.title.trim() ? (discussion ? 'Hãy đặt tiêu đề cho thảo luận.' : 'Hãy đặt tiêu đề cho trải nghiệm.') : '',
+    content: !form.content.trim() ? (discussion ? 'Hãy viết nội dung bạn muốn chia sẻ hoặc hỏi.' : 'Hãy kể lại trải nghiệm của bạn.') : ''
   }
   const invalid = Boolean(errors.title || errors.content)
 
@@ -104,23 +144,16 @@ function PostFormDialog({ open, onClose, post }) {
     setSaving(true)
     try {
       const imageUrl = imageFile ? await uploadImageToCloudinary(imageFile) : form.imageUrl
-      const payload = {
-        title: form.title.trim(),
-        content: form.content.trim(),
-        doctor: form.doctor.trim(),
-        city: form.city,
-        workplace: form.workplace.trim(),
-        rating: form.rating,
-        tags: form.specialty ? [form.specialty] : [],
-        imageUrl
-      }
+      const common = { kind: form.kind, title: form.title.trim(), content: form.content.trim(), tags: form.specialty ? [form.specialty] : [], imageUrl }
+      // Bài thảo luận không gửi bác sĩ, nơi khám, điểm (máy chủ cũng bỏ qua nếu có)
+      const payload = discussion ? common : { ...common, doctor: form.doctor.trim(), city: form.city, workplace: form.workplace.trim(), rating: form.rating }
       if (editing) {
         emitPostChange(await postApi.update(post._id, payload))
         toast.success('Đã lưu thay đổi.')
       } else {
         await postApi.create(payload)
         emitPostsChanged()
-        toast.success('Đã đăng trải nghiệm của bạn.')
+        toast.success(discussion ? 'Đã mở thảo luận của bạn.' : 'Đã đăng trải nghiệm của bạn.')
       }
       onClose()
     } catch (error) {
@@ -133,6 +166,7 @@ function PostFormDialog({ open, onClose, post }) {
   const previewPost = {
     ...post,
     _id: post?._id || 'preview',
+    kind: form.kind,
     title: form.title,
     content: form.content,
     doctor: form.doctor,
@@ -150,7 +184,7 @@ function PostFormDialog({ open, onClose, post }) {
     <Dialog open={open} onOpenChange={(next) => !next && !saving && onClose()}>
       <DialogContent size="md" sheetOnMobile className="h-[min(900px,calc(100dvh-2rem))] p-0" aria-describedby={undefined}>
         <div className="border-b border-rule px-5 py-4 pr-14 sm:px-7">
-          <DialogTitle>{editing ? 'Sửa bài viết' : 'Kể trải nghiệm khám'}</DialogTitle>
+          <DialogTitle>{editing ? (discussion ? 'Sửa bài thảo luận' : 'Sửa bài đánh giá') : discussion ? 'Mở thảo luận' : 'Kể trải nghiệm khám'}</DialogTitle>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
@@ -161,15 +195,13 @@ function PostFormDialog({ open, onClose, post }) {
             </div>
           ) : (
             <div className="grid gap-5">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="pf-doctor">Tên bác sĩ</Label>
-                  <Input id="pf-doctor" className="mt-1.5" value={form.doctor} onChange={(e) => set('doctor')(e.target.value)} placeholder="VD: Nguyễn Văn An" />
-                </div>
-                <div>
-                  <Label>Chuyên khoa</Label>
-                  <Select floating={false} label="Chuyên khoa" value={form.specialty} onValueChange={set('specialty')} className="mt-1.5">
-                    <SelectItem value="">Chưa chọn</SelectItem>
+              {!editing && <KindPicker value={form.kind} onChange={set('kind')} />}
+
+              {discussion ? (
+                <div className="sm:max-w-[calc(50%-0.5rem)]">
+                  <Label>Chủ đề (chuyên khoa)</Label>
+                  <Select floating={false} label="Chủ đề" value={form.specialty} onValueChange={set('specialty')} className="mt-1.5">
+                    <SelectItem value="">Chung, không theo khoa</SelectItem>
                     {SPECIALTIES.map((s) => (
                       <SelectItem key={s} value={s}>
                         {s}
@@ -177,41 +209,61 @@ function PostFormDialog({ open, onClose, post }) {
                     ))}
                   </Select>
                 </div>
-                <div>
-                  <Label>Tỉnh / thành</Label>
-                  <Select floating={false} label="Tỉnh / thành" value={form.city} onValueChange={(v) => setForm((prev) => ({ ...prev, city: v, workplace: '' }))} className="mt-1.5">
-                    <SelectItem value="">Chưa chọn</SelectItem>
-                    {CITIES.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </Select>
+              ) : (
+                <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="pf-doctor">Tên bác sĩ</Label>
+                    <Input id="pf-doctor" className="mt-1.5" value={form.doctor} onChange={(e) => set('doctor')(e.target.value)} placeholder="VD: Nguyễn Văn An" />
+                  </div>
+                  <div>
+                    <Label>Chuyên khoa</Label>
+                    <Select floating={false} label="Chuyên khoa" value={form.specialty} onValueChange={set('specialty')} className="mt-1.5">
+                      <SelectItem value="">Chưa chọn</SelectItem>
+                      {SPECIALTIES.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Tỉnh / thành</Label>
+                    <Select floating={false} label="Tỉnh / thành" value={form.city} onValueChange={(v) => setForm((prev) => ({ ...prev, city: v, workplace: '' }))} className="mt-1.5">
+                      <SelectItem value="">Chưa chọn</SelectItem>
+                      {CITIES.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="pf-workplace">Bệnh viện / nơi khám</Label>
+                    <Input
+                      id="pf-workplace"
+                      className="mt-1.5"
+                      list={ids.workplaces}
+                      value={form.workplace}
+                      onChange={(e) => set('workplace')(e.target.value)}
+                      placeholder={form.city ? 'Chọn gợi ý hoặc gõ tên khác' : 'VD: Bệnh viện Bạch Mai'}
+                    />
+                    <datalist id={ids.workplaces}>
+                      {(WORKPLACES_BY_CITY[form.city] || Object.values(WORKPLACES_BY_CITY).flat()).map((w) => (
+                        <option key={w} value={w} />
+                      ))}
+                    </datalist>
+                  </div>
                 </div>
-                <div>
-                  <Label htmlFor="pf-workplace">Bệnh viện / nơi khám</Label>
-                  <Input
-                    id="pf-workplace"
-                    className="mt-1.5"
-                    list={ids.workplaces}
-                    value={form.workplace}
-                    onChange={(e) => set('workplace')(e.target.value)}
-                    placeholder={form.city ? 'Chọn gợi ý hoặc gõ tên khác' : 'VD: Bệnh viện Bạch Mai'}
-                  />
-                  <datalist id={ids.workplaces}>
-                    {(WORKPLACES_BY_CITY[form.city] || Object.values(WORKPLACES_BY_CITY).flat()).map((w) => (
-                      <option key={w} value={w} />
-                    ))}
-                  </datalist>
-                </div>
-              </div>
 
-              <div>
-                <Label id={ids.rating}>Bạn chấm bác sĩ mấy sao?</Label>
-                <div className="mt-1.5">
-                  <StarInput value={form.rating} onChange={set('rating')} labelledBy={ids.rating} />
+                <div>
+                  <Label id={ids.rating}>Bạn chấm bác sĩ mấy sao?</Label>
+                  <div className="mt-1.5">
+                    <StarInput value={form.rating} onChange={set('rating')} labelledBy={ids.rating} />
+                  </div>
                 </div>
-              </div>
+                </>
+              )}
 
               <div>
                 <Label htmlFor="pf-title">Tiêu đề *</Label>
@@ -222,13 +274,13 @@ function PostFormDialog({ open, onClose, post }) {
                   value={form.title}
                   aria-invalid={touched && Boolean(errors.title)}
                   onChange={(e) => set('title')(e.target.value)}
-                  placeholder="VD: Khám tim ở Bạch Mai, bác sĩ giải thích rất kỹ"
+                  placeholder={discussion ? 'VD: Đi khám tim lần đầu cần chuẩn bị giấy tờ gì?' : 'VD: Khám tim ở Bạch Mai, bác sĩ giải thích rất kỹ'}
                 />
                 {touched && errors.title && <FieldHint error>{errors.title}</FieldHint>}
               </div>
 
               <div>
-                <Label htmlFor="pf-content">Lời kể *</Label>
+                <Label htmlFor="pf-content">{discussion ? 'Nội dung *' : 'Lời kể *'}</Label>
                 <Textarea
                   id="pf-content"
                   className="mt-1.5 min-h-40"
@@ -237,7 +289,10 @@ function PostFormDialog({ open, onClose, post }) {
                   onChange={(e) => set('content')(e.target.value)}
                 />
                 <FieldHint error={touched && Boolean(errors.content)}>
-                  {(touched && errors.content) || 'Bạn đi khám vì vấn đề gì, bác sĩ khám và tư vấn ra sao, chờ bao lâu, chi phí thế nào.'}
+                  {(touched && errors.content) ||
+                    (discussion
+                      ? 'Câu hỏi hoặc điều bạn muốn chia sẻ. Đừng nhờ chẩn đoán qua mạng: hãy hỏi kinh nghiệm đi khám của người khác.'
+                      : 'Bạn đi khám vì vấn đề gì, bác sĩ khám và tư vấn ra sao, chờ bao lâu, chi phí thế nào.')}
                 </FieldHint>
               </div>
 

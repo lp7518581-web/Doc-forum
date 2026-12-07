@@ -14,6 +14,10 @@ export const postApi = {
   update: (id, post) => data(axiosClient.put(`/posts/${id}`, post)),
   remove: (id) => data(axiosClient.delete(`/posts/${id}`)),
   like: (id) => data(axiosClient.post(`/posts/${id}/like`)),
+  saved: () => data(axiosClient.get('/posts/saved')),
+  toggleSave: (id) => data(axiosClient.post(`/posts/${id}/save`)),
+  reportStatus: (id) => data(axiosClient.get(`/posts/${id}/report`)),
+  report: (id, body) => data(axiosClient.post(`/posts/${id}/report`, body)),
   comment: (id, body) => data(axiosClient.post(`/posts/${id}/comment`, body)),
   reply: (id, commentId, body) => data(axiosClient.post(`/posts/${id}/comments/${commentId}/reply`, body))
 }
@@ -43,6 +47,12 @@ export const messageApi = {
   send: (message) => data(axiosClient.post('/messages', message))
 }
 
+// Trợ lý hỏi đáp về cách dùng trang (khách cũng hỏi được)
+export const assistantApi = {
+  starters: () => data(axiosClient.get('/assistant')),
+  ask: (question) => data(axiosClient.post('/assistant/ask', { question }))
+}
+
 export const rankingApi = {
   get: () => data(axiosClient.get('/ranking'))
 }
@@ -65,6 +75,8 @@ export const contactApi = {
 export const adminApi = {
   posts: () => data(axiosClient.get('/admin/posts')),
   removePost: (id, reason) => data(axiosClient.delete(`/admin/posts/${id}`, { data: { reason } })),
+  postReports: (id) => data(axiosClient.get(`/admin/posts/${id}/reports`)),
+  dismissReports: (id) => data(axiosClient.post(`/admin/posts/${id}/reports/dismiss`)),
   users: () => data(axiosClient.get('/admin/users')),
   setBanned: (id, banned, reason) => data(axiosClient.patch(`/admin/users/${id}/ban`, { banned, reason }))
 }
