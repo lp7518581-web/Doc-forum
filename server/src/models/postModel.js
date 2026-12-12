@@ -1,6 +1,7 @@
 // src/models/post.js
 import { GET_DB } from '~/config/mongodb'
 import { ObjectId } from 'mongodb'
+import { postChanged } from '~/services/postChanges'
 
 const POST_COLLECTION_NAME = 'posts'
 
@@ -8,8 +9,18 @@ const POST_COLLECTION_NAME = 'posts'
 // 'discussion' = thảo luận / chia sẻ chung, không bác sĩ, không chấm sao, chỉ bình luận.
 export const POST_KINDS = ['review', 'discussion']
 export const kindOf = (post) => (post?.kind === 'discussion' ? 'discussion' : 'review')
-const REVIEW_FIELDS = ['title', 'content', 'imageUrl', 'doctor', 'workplace', 'city', 'rating', 'tags']
+// Bác sĩ, nơi khám, tỉnh không nhận từ người viết: máy chủ chép từ danh bạ bác sĩ (doctorFieldsForPost)
+const REVIEW_FIELDS = ['title', 'content', 'imageUrl', 'rating', 'tags']
 const DISCUSSION_FIELDS = ['title', 'content', 'imageUrl', 'tags']
+
+// Trạng thái duyệt (services/moderationService.js): 'published' | 'pending' | 'rejected' | 'hidden'.
+// Bài cũ không có trường status coi như đã đăng, nên lọc bằng $nin thay vì so bằng 'published'.
+export const POST_STATUSES = ['published', 'pending', 'rejected', 'hidden']
+export const PUBLIC_POST = { status: { $nin: ['pending', 'rejected', 'hidden'] } }
+export const statusOf = (post) => (POST_STATUSES.includes(post?.status) ? post.status : 'published')
+export const isPublicPost = (post) => statusOf(post) === 'published'
+// Người xem có được mở bài này không: bài công khai, hoặc là tác giả / quản trị viên
+export const canViewPost = (post, user) => isPublicPost(post) || Boolean(user && (user.isAdmin || String(post?.author?._id) === String(user._id)))
 
 // Chỉ giữ các trường hợp lệ với loại bài, để bài thảo luận không bao giờ mang điểm hay tên bác sĩ
 export const pickPostFields = (kind, data = {}) => {
@@ -28,21 +39,20 @@ export const PostModel = {
       updatedAt: new Date()
     }
     const result = await GET_DB().collection(POST_COLLECTION_NAME).insertOne(newData)
+    postChanged(result.insertedId)
     return result
   },
 
   async getAll() {
-    const result = await GET_DB()
-      .collection(POST_COLLECTION_NAME)
-      .find({})
-      .sort({ createdAt: -1 })
-      .toArray()
+    const result = await GET_DB().collection(POST_COLLECTION_NAME).find(PUBLIC_POST).sort({ createdAt: -1 }).toArray()
 
     return result
   },
 
-  async findByUserId(userId) {
-    return await GET_DB().collection(POST_COLLECTION_NAME).find({ 'author._id': userId }).toArray()
+  // includeHidden: tác giả xem trang của chính mình (hoặc quản trị viên) thì thấy cả bài chờ duyệt / bị từ chối
+  async findByUserId(userId, { includeHidden = false } = {}) {
+    const query = { 'author._id': userId, ...(includeHidden ? {} : PUBLIC_POST) }
+    return await GET_DB().collection(POST_COLLECTION_NAME).find(query).sort({ createdAt: -1 }).toArray()
   },
 
   async findById(postId) {
@@ -69,19 +79,13 @@ export const PostModel = {
 
   async likePost(postId, userId) {
     const db = GET_DB()
-    await db.collection(POST_COLLECTION_NAME).updateOne(
-      { _id: new ObjectId(postId) },
-      { $addToSet: { likes: new ObjectId(userId) } }
-    )
+    await db.collection(POST_COLLECTION_NAME).updateOne({ _id: new ObjectId(postId) }, { $addToSet: { likes: new ObjectId(userId) } })
     return this.findById(postId)
   },
 
   async unlikePost(postId, userId) {
     const db = GET_DB()
-    await db.collection(POST_COLLECTION_NAME).updateOne(
-      { _id: new ObjectId(postId) },
-      { $pull: { likes: new ObjectId(userId) } }
-    )
+    await db.collection(POST_COLLECTION_NAME).updateOne({ _id: new ObjectId(postId) }, { $pull: { likes: new ObjectId(userId) } })
     return this.findById(postId)
   },
 
@@ -100,10 +104,7 @@ export const PostModel = {
       createdAt: new Date()
     }
 
-    const result = await db.collection(POST_COLLECTION_NAME).updateOne(
-      { _id: new ObjectId(postId) },
-      { $push: { comments: newComment } }
-    )
+    const result = await db.collection(POST_COLLECTION_NAME).updateOne({ _id: new ObjectId(postId) }, { $push: { comments: newComment } })
 
     if (result.modifiedCount === 0) {
       throw new Error('Không thể thêm bình luận, bài viết không tồn tại')
@@ -164,129 +165,52 @@ export const PostModel = {
   async findManyByIds(ids = []) {
     const objectIds = ids.filter((id) => ObjectId.isValid(String(id))).map((id) => new ObjectId(String(id)))
     if (!objectIds.length) return []
-    const posts = await GET_DB().collection(POST_COLLECTION_NAME).find({ _id: { $in: objectIds } }).toArray()
+    const posts = await GET_DB()
+      .collection(POST_COLLECTION_NAME)
+      .find({ _id: { $in: objectIds }, ...PUBLIC_POST })
+      .toArray()
     const byId = new Map(posts.map((p) => [String(p._id), p]))
     return objectIds.map((id) => byId.get(String(id))).filter(Boolean)
   },
 
-  async getTopPosts (limit = 5) {
+  async getTopPosts(limit = 5) {
     const db = GET_DB()
-    return db.collection('posts').aggregate([
-      {
-        $addFields: {
-          likesCount: { $size: { $ifNull: ['$likes', []] } }
-        }
-      },
-      { $sort: { likesCount: -1, createdAt: -1 } },
-      { $limit: limit },
-      {
-        $project: {
-          _id: 1,
-          title: 1,
-          author: '$author.name',
-          avatar: '$author.avatar',
-          likes: '$likesCount'
-        }
-      }
-    ]).toArray()
-  },
-
-  async getTopDoctors(limit = 5) {
-    const db = GET_DB()
-    return db.collection('posts').aggregate([
-      {
-        $addFields: {
-          normalizedDoctor: {
-            $replaceAll: {
-              input: {
-                $replaceAll: {
-                  input: { $toLower: '$doctor' },
-                  find: ' ',
-                  replacement: ''
-                }
-              },
-              find: '.',
-              replacement: ''
-            }
-          },
-          normalizedWorkplace: {
-            $replaceAll: {
-              input: {
-                $replaceAll: {
-                  input: { $toLower: '$workplace' },
-                  find: ' ',
-                  replacement: ''
-                }
-              },
-              find: '.',
-              replacement: ''
-            }
-          },
-          normalizedCity: {
-            $replaceAll: {
-              input: {
-                $replaceAll: {
-                  input: { $toLower: '$city' },
-                  find: ' ',
-                  replacement: ''
-                }
-              },
-              find: '.',
-              replacement: ''
-            }
+    return db
+      .collection('posts')
+      .aggregate([
+        { $match: PUBLIC_POST },
+        {
+          $addFields: {
+            likesCount: { $size: { $ifNull: ['$likes', []] } }
+          }
+        },
+        { $sort: { likesCount: -1, createdAt: -1 } },
+        { $limit: limit },
+        {
+          $project: {
+            _id: 1,
+            title: 1,
+            author: '$author.name',
+            avatar: '$author.avatar',
+            likes: '$likesCount'
           }
         }
-      },
-      {
-        $group: {
-          _id: {
-            doctor: '$normalizedDoctor',
-            workplace: '$normalizedWorkplace',
-            city: '$normalizedCity'
-          },
-          originalDoctor: { $first: '$doctor' },
-          originalWorkplace: { $first: '$workplace' },
-          originalCity: { $first: '$city' },
-          avgRating: { $avg: { $toDouble: '$rating' } },
-          totalPosts: { $sum: 1 }
-        }
-      },
-      { $sort: { avgRating: -1, totalPosts: -1 } },
-      { $limit: limit },
-      {
-        $project: {
-          _id: 0,
-          id: { $concat: ['$_id.doctor', '|', '$_id.workplace', '|', '$_id.city'] },
-          name: '$originalDoctor',
-          specialty: { $concat: ['$originalWorkplace', ' • ', '$originalCity'] },
-          rating: { $round: ['$avgRating', 1] },
-          totalPosts: 1
-        }
-      }
-    ]).toArray()
-  },
-  async findByDoctor(doctor, workplace, city) {
-    const db = GET_DB()
-    const result = await db.collection(POST_COLLECTION_NAME)
-      .find({
-        'author.name': doctor,
-        'author.workplace': workplace,
-        'author.city': city
-      })
-      .project({
-        _id: 1,
-        title: 1,
-        content: 1,
-        likes: 1,
-        createdAt: 1,
-        'author.name': 1,
-        'author.avatar': 1
-      })
-      .sort({ createdAt: -1 })
+      ])
       .toArray()
-
-    return result
   },
+
+  // Đổi trạng thái duyệt (quản trị viên / báo cáo tự ẩn); ghi thêm một dòng lịch sử
+  async setStatus(postId, status, { flags, entry, extra = {} } = {}) {
+    const $set = { status, updatedAt: new Date(), ...extra }
+    if (flags) $set['moderation.flags'] = flags
+    const update = { $set }
+    if (entry) update.$push = { 'moderation.history': { $each: [entry], $slice: -30 } }
+    await GET_DB()
+      .collection(POST_COLLECTION_NAME)
+      .updateOne({ _id: new ObjectId(String(postId)) }, update)
+    postChanged(postId)
+  },
+
   async deleteById(postId, userId) {
     const db = GET_DB()
 
@@ -302,20 +226,23 @@ export const PostModel = {
     }
 
     const result = await db.collection(POST_COLLECTION_NAME).deleteOne({ _id: new ObjectId(postId) })
+    if (result.deletedCount) postChanged(postId)
     return result.deletedCount > 0
   },
 
   // Chỉ cho phép sửa các trường nội dung; tác giả, like, bình luận giữ nguyên
-  async updateById(postId, userId, data) {
+  // extra: các trường máy chủ tự đặt (vd. bác sĩ lấy từ danh bạ)
+  async updateById(postId, userId, data, extra = {}) {
     const db = GET_DB()
     const post = await db.collection(POST_COLLECTION_NAME).findOne({ _id: new ObjectId(postId) })
     if (!post) throw new Error('NOT_FOUND')
     if (post.author._id.toString() !== userId) throw new Error('FORBIDDEN')
 
     // Loại bài cố định từ lúc đăng; chỉ sửa các trường của đúng loại đó
-    const update = { ...pickPostFields(kindOf(post), data), updatedAt: new Date() }
+    const update = { ...pickPostFields(kindOf(post), data), ...(kindOf(post) === 'review' ? extra : {}), updatedAt: new Date() }
 
     await db.collection(POST_COLLECTION_NAME).updateOne({ _id: new ObjectId(postId) }, { $set: update })
+    postChanged(postId)
     return this.findById(postId)
   }
 }

@@ -132,7 +132,7 @@ export function RankingPanel({ ranking }) {
             Mặt không chọn dùng visibility:hidden nên không đọc được, không focus được. */}
         <div className="mt-1 grid [&>*]:[grid-area:1/1] [&>[data-state=inactive]]:invisible">
           <TabsContent value="doctors" forceMount>
-            {body(doctors.slice(0, 8), (d, i) => <DoctorRow key={d._id} doctor={d} index={i} onOpen={setDoctor} />, 'Chưa có bác sĩ nào được chấm sao.')}
+            {body(doctors.slice(0, 8), (d, i) => <DoctorRow key={d._id} doctor={d} index={i} onOpen={setDoctor} />, 'Chưa có bác sĩ đã xác minh nào được chấm sao.')}
           </TabsContent>
           <TabsContent value="posts" forceMount>
             {body(
@@ -165,7 +165,7 @@ export function RankingPanel({ ranking }) {
         </div>
       </Tabs>
       <p className="mt-3 border-t border-rule pt-3 text-sm text-muted">
-        Điểm là trung bình các lượt chấm trong bài của người bệnh. Đây là trải nghiệm cá nhân, không thay lời khuyên y khoa.
+        Chỉ xếp bác sĩ đã được quản trị viên đối chiếu với nguồn công khai. Điểm là trung bình các lượt chấm trong bài của người bệnh, là trải nghiệm cá nhân, không thay lời khuyên y khoa.
       </p>
       <DoctorDialog doctor={doctor} onClose={() => setDoctor(null)} onOpenPost={openPost} />
     </JCard>
@@ -223,7 +223,7 @@ export function TopDoctorsList({ ranking, limit = 5 }) {
   const [doctor, setDoctor] = useState(null)
   if (ranking.status === 'loading') return <Skeleton className="h-64" />
   if (ranking.status !== 'ready' || !ranking.doctors.length)
-    return <p className="py-3 text-muted">Chưa có bác sĩ nào được chấm sao. Bài đầu tiên của bạn sẽ mở bảng xếp hạng.</p>
+    return <p className="py-3 text-muted">Chưa có bác sĩ đã xác minh nào được chấm sao. Bảng xếp hạng chỉ gồm bác sĩ quản trị viên đã đối chiếu với nguồn công khai.</p>
   return (
     <>
       <ol>

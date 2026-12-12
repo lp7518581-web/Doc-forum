@@ -1,7 +1,7 @@
 // src/controllers/topRankController.js
 import { PostModel } from '~/models/postModel'
 import { UserModel } from '~/models/user'
-import { DoctorModel } from '~/models/doctorModel'
+import { DoctorModel, publicDoctor } from '~/models/doctorModel'
 
 export const topRankController = {
   async getTopRank(req, res) {
@@ -14,7 +14,7 @@ export const topRankController = {
 
       res.status(200).json({
         posts,
-        doctors,
+        doctors: doctors.map(publicDoctor),
         users
       })
     } catch (error) {

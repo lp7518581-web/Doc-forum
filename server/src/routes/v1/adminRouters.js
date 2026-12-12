@@ -6,11 +6,18 @@ import { DoctorModel } from '~/models/doctorModel'
 import { ReportModel } from '~/models/reportModel'
 import { isAdminEmail } from '~/utils/admin'
 import { notify, snippet } from '~/services/notificationService'
+import { postChanged } from '~/services/postChanges'
 import { emitToUser } from '~/sockets/realtime'
+import { adminDirectoryRouter } from './adminDirectoryRouters.js'
+import { adminModerationRouter } from './adminModerationRouters.js'
 
 // API riêng cho trang quản trị: mọi route đều yêu cầu đăng nhập + quyền quản trị viên
 const router = express.Router()
 router.use(verifyFirebaseToken, requireAdmin)
+// Danh bạ bác sĩ, bệnh viện: /directory, /doctors/*, /facilities/*
+router.use(adminDirectoryRouter)
+// Hàng chờ duyệt bài: /moderation, /moderation/:id/approve|reject, /moderation/bulk
+router.use(adminModerationRouter)
 
 const db = () => GET_DB()
 
@@ -31,6 +38,7 @@ router.get('/posts', async (req, res) => {
               rating: 1,
               kind: 1,
               tags: 1,
+              status: 1,
               createdAt: 1,
               author: 1,
               likesCount: { $size: { $ifNull: ['$likes', []] } },
@@ -41,10 +49,7 @@ router.get('/posts', async (req, res) => {
         .toArray(),
       db()
         .collection('contacts')
-        .aggregate([
-          { $match: { topic: 'report_post', postId: { $exists: true }, status: { $ne: 'resolved' } } },
-          { $group: { _id: '$postId', count: { $sum: 1 } } }
-        ])
+        .aggregate([{ $match: { topic: 'report_post', postId: { $exists: true }, status: { $ne: 'resolved' } } }, { $group: { _id: '$postId', count: { $sum: 1 } } }])
         .toArray(),
       ReportModel.openCounts()
     ])
@@ -74,7 +79,8 @@ router.delete('/posts/:id', async (req, res) => {
     if (!post) return res.status(404).json({ message: 'Bài viết không tồn tại.' })
 
     await db().collection('posts').deleteOne({ _id })
-    await DoctorModel.recompute(post.doctor)
+    postChanged(_id)
+    if (post.kind !== 'discussion') await DoctorModel.syncForPost(post)
     // Báo cáo về bài này coi như đã xử lý xong; người báo cáo được báo kết quả
     await db()
       .collection('contacts')
@@ -89,7 +95,9 @@ router.delete('/posts/:id', async (req, res) => {
       req.user
     )
 
-    const reason = String(req.body?.reason || '').trim().slice(0, 300)
+    const reason = String(req.body?.reason || '')
+      .trim()
+      .slice(0, 300)
     if (post.author?._id) {
       await notify(
         [
@@ -141,7 +149,9 @@ router.post('/posts/:id/reports/dismiss', async (req, res) => {
   try {
     if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'ID bài viết không hợp lệ.' })
     const _id = new ObjectId(req.params.id)
-    const post = await db().collection('posts').findOne({ _id }, { projection: { title: 1 } })
+    const post = await db()
+      .collection('posts')
+      .findOne({ _id }, { projection: { title: 1 } })
     const reporters = await ReportModel.resolveByPost(_id, 'dismissed')
     await db()
       .collection('contacts')
@@ -208,7 +218,9 @@ router.patch('/users/:id/ban', async (req, res) => {
     if (isAdminEmail(target.email)) return res.status(400).json({ message: 'Không thể khoá tài khoản quản trị viên.' })
 
     const banned = Boolean(req.body?.banned)
-    const reason = String(req.body?.reason || '').trim().slice(0, 300)
+    const reason = String(req.body?.reason || '')
+      .trim()
+      .slice(0, 300)
     const update = banned ? { $set: { banned: true, bannedAt: new Date(), banReason: reason } } : { $set: { banned: false }, $unset: { bannedAt: '', banReason: '' } }
     await db().collection('users').updateOne({ _id }, update)
 

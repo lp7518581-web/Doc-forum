@@ -17,7 +17,7 @@ import { timeAgo } from '~/utils/format'
 const EASE = [0.16, 1, 0.3, 1]
 
 // Bìa minh hoạ khi chưa có bài thật: ghi rõ là ví dụ
-const SAMPLE = { _id: 'sample', sample: true, doctor: 'Tên bác sĩ', workplace: 'Bệnh viện', city: 'Tỉnh / thành', rating: 4.5, title: 'Ví dụ: tiêu đề trải nghiệm của bạn' }
+const SAMPLE = { _id: 'sample', sample: true, doctor: 'Tên bác sĩ', workplace: 'Bệnh viện', city: 'Hà Nội', rating: 4.5, title: 'Ví dụ: tiêu đề trải nghiệm của bạn' }
 
 // Một bìa băng nhỏ trên kệ ở hero: trượt vào lần lượt, lệch nhau như băng xếp trên kệ
 function ShelfTape({ post, index, onOpen }) {
@@ -98,7 +98,7 @@ function Landing() {
           </motion.h1>
           <div aria-hidden className="mb-5 mt-3.5 h-1 w-36 bg-ink sm:w-60" />
           <motion.p {...fade(0.06)} className="max-w-[54ch] text-pretty text-[1.125rem] leading-relaxed">
-            Người bệnh và người nhà kể lại từng lần đi khám với một bác sĩ cụ thể: ở bệnh viện nào, tỉnh nào, chấm mấy sao. Đọc trước khi bạn đi khám.
+            Người bệnh và người nhà ở Hà Nội kể lại từng lần đi khám với một bác sĩ cụ thể: ở bệnh viện nào, khoa nào, chấm mấy sao. Đọc trước khi bạn đi khám.
           </motion.p>
           <motion.form
             {...fade(0.12)}

@@ -1,6 +1,6 @@
 # Doc Forum
 
-Doc Forum là diễn đàn để người bệnh và người nhà kể lại từng lần đi khám với **một bác sĩ cụ thể**: khám ở bệnh viện nào, tỉnh nào, chuyên khoa gì, bác sĩ tư vấn ra sao và chấm mấy sao. Người đi khám sau có thể đọc trước những trải nghiệm đó để chọn bác sĩ, chọn nơi khám.
+Doc Forum là diễn đàn để người bệnh và người nhà **ở Hà Nội** kể lại từng lần đi khám với **một bác sĩ cụ thể**: khám ở bệnh viện nào, chuyên khoa gì, bác sĩ tư vấn ra sao và chấm mấy sao. Người đi khám sau có thể đọc trước những trải nghiệm đó để chọn bác sĩ, chọn nơi khám.
 
 Ai cũng đọc được bài viết, tìm bác sĩ theo chuyên khoa và xem bảng xếp hạng mà không cần tài khoản. Muốn kể trải nghiệm, bình luận, thích bài, kết bạn và nhắn tin thì đăng nhập bằng Google. Quản trị viên có khu quản lý riêng để gỡ bài vi phạm, khoá tài khoản và trả lời yêu cầu liên hệ.
 
@@ -11,12 +11,12 @@ Ai cũng đọc được bài viết, tìm bác sĩ theo chuyên khoa và xem b�
 ## Tính năng chính
 
 **Người đọc (không cần đăng nhập)**
-- Tìm bác sĩ, bệnh viện hoặc nội dung bài viết; lọc theo chuyên khoa, tỉnh/thành, nơi khám và sắp xếp.
+- Tìm bác sĩ, bệnh viện hoặc nội dung bài viết; lọc theo chuyên khoa, nơi khám và sắp xếp. Phạm vi hiện tại chỉ gồm bác sĩ và bệnh viện ở Hà Nội.
 - Đọc chi tiết từng trải nghiệm: bác sĩ, nơi khám, chuyên khoa, điểm đánh giá, ảnh minh hoạ và bình luận.
 - Bảng xếp hạng bài được thích nhiều, bác sĩ điểm cao, người kể tích cực. Bấm vào bác sĩ để xem hồ sơ và mọi bài viết về bác sĩ đó.
 
 **Thành viên (đăng nhập bằng Google)**
-- Kể trải nghiệm khám: tên bác sĩ, chuyên khoa, nơi khám, chấm sao, nội dung và ảnh; xem trước trước khi đăng; sửa hoặc xoá bài của mình.
+- Kể trải nghiệm khám: tên bác sĩ, chuyên khoa, nơi khám, chấm sao, nội dung và ảnh; xem trước trước khi đăng; sửa hoặc xoá bài của mình. Bài có dấu hiệu rủi ro chờ quản trị viên duyệt trước khi hiện (xem [Duyệt bài](#duyệt-bài-theo-rủi-ro)).
 - Thích bài, bình luận và trả lời bình luận.
 - Kết bạn, nhắn tin 1-1 theo thời gian thực (có gửi ảnh).
 - Thông báo tức thì khi có người thích, bình luận, trả lời, gửi lời mời kết bạn hoặc nhắn tin.
@@ -24,6 +24,7 @@ Ai cũng đọc được bài viết, tìm bác sĩ theo chuyên khoa và xem b�
 
 **Quản trị viên**
 - Khu quản trị riêng tại `/admin`, chỉ mở cho các email được cấp quyền.
+- Duyệt bài: hàng chờ bài có dấu hiệu rủi ro và bài tự tạm ẩn vì bị báo cáo; duyệt, từ chối kèm lý do, duyệt hàng loạt. Mỗi bài có gợi ý của AI (RAG, chạy miễn phí bằng Gemini hoặc Ollama) kèm căn cứ.
 - Quản lý bài viết: tìm kiếm, lọc bài bị báo cáo, gỡ bài kèm lý do (người viết được báo).
 - Quản lý người dùng: tìm kiếm, khoá / mở khoá tài khoản. Tài khoản bị khoá bị đăng xuất ngay và không dùng được các chức năng cần đăng nhập.
 - Quản lý yêu cầu: nhận xử lý, trả lời, đánh dấu đã xong các yêu cầu liên hệ.
@@ -34,7 +35,7 @@ Ai cũng đọc được bài viết, tìm bác sĩ theo chuyên khoa và xem b�
 
 ### Bảng tin và bảng xếp hạng
 
-Bảng tin có bộ lọc theo chuyên khoa, tỉnh/thành, nơi khám và cách sắp xếp. Cột bên phải là bảng xếp hạng bài viết, bác sĩ và người kể.
+Bảng tin có bộ lọc theo chuyên khoa, nơi khám (bệnh viện ở Hà Nội) và cách sắp xếp. Cột bên phải là bảng xếp hạng bài viết, bác sĩ và người kể.
 
 ![Bảng tin](docs/screenshots/forum.jpg)
 
@@ -82,7 +83,7 @@ Người dùng gửi góp ý, báo cáo bài viết hoặc báo lỗi tại `/li
 
 ### Khu quản trị
 
-Vào `/admin` (hoặc bấm "Đăng nhập trang quản trị" ở hộp đăng nhập). Khu này có thanh điều hướng riêng với ba mục: **Quản lý bài viết**, **Quản lý người dùng** và **Quản lý yêu cầu**.
+Vào `/admin` (hoặc bấm "Đăng nhập trang quản trị" ở hộp đăng nhập). Khu này có thanh điều hướng riêng: **Duyệt bài**, **Quản lý bài viết**, **Danh bạ bác sĩ**, **Quản lý người dùng** và **Quản lý yêu cầu**.
 
 <p>
   <img src="docs/screenshots/admin-login.jpg" alt="Đăng nhập trang quản trị" width="49%" />
@@ -92,6 +93,66 @@ Vào `/admin` (hoặc bấm "Đăng nhập trang quản trị" ở hộp đăng 
   <img src="docs/screenshots/admin-users.jpg" alt="Quản lý người dùng" width="49%" />
   <img src="docs/screenshots/admin-requests.jpg" alt="Quản lý yêu cầu" width="49%" />
 </p>
+
+### Duyệt bài theo rủi ro
+
+Phần lớn bài đăng hiện ngay. Máy chủ chấm mỗi bài khi đăng và khi sửa (`server/src/services/moderationService.js`); bài dính ít nhất một dấu hiệu dưới đây vào **hàng chờ duyệt**:
+
+| Dấu hiệu | Ví dụ |
+| --- | --- |
+| Bác sĩ chưa xác minh trong danh bạ | Người viết đề xuất bác sĩ mới |
+| Bài đầu tiên của người viết | Tài khoản chưa có bài nào được đăng |
+| Có số điện thoại, email, dãy 12 số, đường link | "gọi 0912…", "www…" |
+| Từ ngữ xúc phạm, cáo buộc nghiêm trọng | "lừa đảo", "phong bì", "tắc trách"… |
+| Nội dung quá ngắn, chấm 1–2 sao mà kể quá ngắn | |
+| Viết lại về cùng bác sĩ trong 30 ngày, đăng từ 5 bài trong 24 giờ | |
+
+Bài chờ duyệt chỉ người viết và quản trị viên thấy, chưa nhận thích / bình luận và chưa tính vào điểm bác sĩ hay bảng xếp hạng. Luật chỉ giữ bài lại, không tự từ chối: quản trị viên quyết định ở **Quản trị → Duyệt bài** (Duyệt / Từ chối kèm lý do / duyệt hàng loạt). Người viết nhận thông báo kết quả và thấy trạng thái ngay trên bài ở trang cá nhân; bài bị từ chối sửa lại là tự gửi duyệt lại. Bài đã đăng mà sửa thêm dấu hiệu mới (vd. chèn số điện thoại) sẽ quay về hàng chờ.
+
+Bài bị từ `REPORT_HIDE_THRESHOLD` báo cáo đang mở trở lên tự **tạm ẩn** và nằm ở tab Tạm ẩn; quản trị viên hiện lại (đóng báo cáo) hoặc từ chối bài. Đặt `MODERATION_MODE='all'` để mọi bài đánh giá đều chờ duyệt (bài thảo luận vẫn theo luật rủi ro). Bài có từ trước khi có tính năng này coi như đã đăng, không cần migrate.
+
+### AI hỗ trợ duyệt và trợ lý (RAG, miễn phí với Gemini hoặc Ollama)
+
+Bài bị giữ lại được phân tích nền: máy chủ truy xuất các mục quy tắc cộng đồng và các quyết định duyệt trước đây liên quan nhất (hybrid search: embedding + Atlas Vector Search kết hợp BM25 theo từ khoá, rồi re-rank bằng model nhỏ), kèm hồ sơ bác sĩ, thống kê người viết và cờ của hệ thống luật, rồi gửi cho model ngôn ngữ. Quản trị viên thấy khung **Gợi ý của AI** trên từng bài: nên duyệt hay từ chối, đoạn nào có vấn đề, căn cứ quy tắc / án lệ nào; hộp Từ chối điền sẵn lý do và lời nhắn. AI không tự từ chối bài; mỗi quyết định của quản trị viên trở thành án lệ cho lần sau. Số điện thoại, email, số giấy tờ được che trước khi gửi đi.
+
+Trang **Trợ lý** dùng chung lớp này: trả lời cách dùng trang, bác sĩ trong danh bạ (điểm, số lượt chấm, đã xác minh chưa, trải nghiệm công khai) và vì sao bài của chính người hỏi chưa hiện; câu cấp cứu / hỏi thuốc vẫn trả lời bằng luật cố định, AI lỗi thì quay về bộ câu hỏi thường gặp.
+
+Chọn nhà cung cấp bằng `LLM_PROVIDER`: `gemini` (key miễn phí ở Google AI Studio, không bật thanh toán thì không mất phí), `ollama` (chạy model trên máy, không cần key, dữ liệu không rời máy) hoặc `openai` (trả phí).
+
+Hướng dẫn cài đặt đầy đủ: [docs/RAG.md](docs/RAG.md). Tóm tắt:
+
+```bash
+cd server
+# điền GEMINI_API_KEY (miễn phí) hoặc LLM_PROVIDER='ollama' trong .env
+npm run rag:setup     # tạo index Atlas Vector Search (MongoDB cục bộ: đặt RAG_VECTOR_SEARCH='local', bỏ qua)
+npm run rag:index     # nạp quy tắc + án lệ vào kho tri thức
+npm run rag:review -- --title="Khám tim" --content="..." --rating=1   # thử, không ghi DB
+npm run rag:eval      # đo chất lượng trên golden dataset 69 câu (không ghi DB)
+```
+
+Cấu hình truy xuất được chọn bằng benchmark trên dữ liệu của dự án; kết quả và cách đo ở [docs/RAG_EVAL.md](docs/RAG_EVAL.md).
+
+### Danh bạ bác sĩ Hà Nội
+
+Mỗi bài đánh giá gắn với một bác sĩ trong danh bạ. Danh bạ được **đồng bộ từ trang công khai** của các bệnh viện và Hello Bacsi, ghi thẳng vào MongoDB:
+
+| Nguồn | Lấy gì |
+| --- | --- |
+| Bệnh viện Đa khoa Tâm Anh (`tamanhhospital.vn/chuyen-gia`) | Chuyên gia - bác sĩ ở Bệnh viện Tâm Anh Hà Nội và Phòng khám Tâm Anh Cầu Giấy |
+| Vinmec (`vinmec.com/vie/chuyen-gia-y-te`) | Bác sĩ ở Times City, Smart City, Ocean Park, Royal City |
+| Hello Bacsi (`hellobacsi.com/care/ha-noi/bac-si`) | Bác sĩ khu vực Hà Nội trên danh bạ của Hello Bacsi |
+
+Chỉ lưu dữ kiện: họ tên, học hàm, chuyên khoa, nơi làm việc và đường dẫn về hồ sơ gốc (không lưu ảnh, tiểu sử, giá khám). Bác sĩ có trên trang chính thức của bệnh viện được tính là **đã xác minh**. Một bác sĩ có mặt ở nhiều nguồn được gộp thành một hồ sơ và ghi đủ các nguồn. Đồng bộ lại nhiều lần không tạo bản trùng, không xoá bác sĩ; hồ sơ quản trị viên đã sửa tay không bị ghi đè.
+
+Quản trị viên chạy đồng bộ ở **Quản trị → Danh bạ → Nguồn dữ liệu**, hoặc bằng lệnh:
+
+```bash
+cd server
+npm run sync:directory                                 # mọi nguồn
+npm run sync:directory -- --source=vinmec --dry-run    # một nguồn, chỉ xem sẽ làm gì
+```
+
+Thêm nguồn mới: viết một adapter trong `server/src/crawlers/sources/` (trả về họ tên, học hàm, chuyên khoa, cơ sở, đường dẫn hồ sơ) rồi khai báo ở `server/src/crawlers/index.js`.
 
 ### Trên điện thoại
 
@@ -127,15 +188,28 @@ doc_forum/
 │   └── src/
 │       ├── config/         # Biến môi trường, CORS, Firebase Admin, MongoDB
 │       ├── controllers/    # Xử lý bài viết, bạn bè, thông báo…
+│       ├── crawlers/       # Đồng bộ danh bạ bác sĩ từ nguồn công khai (mỗi nguồn một adapter)
 │       ├── middlewares/    # Xác thực Firebase, kiểm tra quyền quản trị, khoá tài khoản
 │       ├── models/         # Truy vấn MongoDB theo từng collection
 │       ├── routes/v1/      # Định tuyến /v1/*
-│       ├── services/       # Gửi thông báo thời gian thực
+│       ├── scripts/        # Lệnh bảo trì: migrate:directory, sync:directory, prune:outside-hanoi
+│       ├── services/       # Thông báo thời gian thực, danh bạ, đồng bộ danh bạ, duyệt bài theo rủi ro
+│       ├── rag/            # Lớp AI hỗ trợ duyệt: embedding, kho vector, truy xuất, gọi model (Gemini / Ollama / OpenAI), hàng đợi
 │       └── sockets/        # Phòng socket theo người dùng và phòng quản trị
 ├── docs/screenshots/       # Ảnh dùng trong README
 ├── DESIGN.md               # Hệ thiết kế giao diện
 └── PRODUCT.md              # Mô tả sản phẩm, người dùng, nguyên tắc nội dung
 ```
+
+## Chạy bằng Docker (máy nào cũng chạy được)
+
+Cần Docker, file `server/.env` và `server/src/config/serviceAccount.json`, rồi:
+
+```bash
+docker compose up -d --build   # mở http://localhost:8080
+```
+
+Hướng dẫn đầy đủ (Atlas, Firebase, MongoDB chạy trong Docker, chép image sang máy khác): [docs/DOCKER.md](docs/DOCKER.md).
 
 ## Chạy ở máy cá nhân
 
@@ -163,7 +237,11 @@ Các biến trong `server/.env`:
 | `APP_HOST`, `APP_PORT` | Địa chỉ máy chủ, mặc định `localhost:8017` |
 | `CLIENT_ORIGINS` | Các origin của client được gọi API, ngăn cách bằng dấu phẩy. Khi chạy dev, mọi cổng `localhost` đều được chấp nhận |
 | `ADMIN_EMAILS` | Email Google của quản trị viên, ngăn cách bằng dấu phẩy |
+| `MODERATION_MODE` | Tuỳ chọn. `risk` (mặc định): chỉ giữ bài có dấu hiệu rủi ro; `all`: mọi bài đánh giá chờ duyệt |
+| `REPORT_HIDE_THRESHOLD` | Tuỳ chọn. Số báo cáo đang mở khiến bài tự tạm ẩn, mặc định `3` |
+| `LLM_PROVIDER`, `GEMINI_API_KEY`, `OLLAMA_HOST`, `OPENAI_API_KEY`, `LLM_MODEL`, `LLM_REVIEW`, `RAG_*` | Tuỳ chọn. Lớp AI hỗ trợ duyệt, xem [docs/RAG.md](docs/RAG.md). Chưa cấu hình nhà cung cấp thì lớp này tắt |
 | `FIREBASE_ADMIN_KEY_PATH` | Tuỳ chọn. Đường dẫn file service account, mặc định `src/config/serviceAccount.json` |
+| `TRUST_PROXY` | Tuỳ chọn. Số lớp proxy đứng trước server (Docker đặt sẵn `1`). Để trống khi chạy trực tiếp |
 
 > File service account là khoá bí mật: không đưa lên Git.
 
@@ -198,4 +276,5 @@ Khởi động lại máy chủ, rồi đăng nhập bằng email đó tại `/a
 ## Lưu ý
 
 - Nội dung trên Doc Forum là trải nghiệm cá nhân của người bệnh, không phải lời khuyên y khoa.
+- Dữ liệu danh bạ lấy từ trang công khai của bệnh viện và Hello Bacsi, chỉ dùng cho đồ án học phần, phi thương mại; bản quyền nội dung gốc thuộc các đơn vị đó.
 - Không đăng số điện thoại, số CCCD hay hồ sơ bệnh án lên diễn đàn hoặc trong yêu cầu liên hệ.

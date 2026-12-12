@@ -21,6 +21,10 @@ const normalize = (text = '') =>
     .replace(/Đ/g, 'D')
     .toLowerCase()
 
+// Bài chưa công khai: nhãn dẫn sang đúng hàng ở trang Duyệt bài
+const STATUS_LABEL = { pending: 'Chờ duyệt', hidden: 'Tạm ẩn', rejected: 'Đã từ chối' }
+const STATUS_PARAM = { pending: '', hidden: '?muc=tam-an', rejected: '?muc=tu-choi' }
+
 // Ô tìm dùng chung cho các trang quản trị
  
 export function AdminSearch({ value, onChange, placeholder }) {
@@ -268,6 +272,11 @@ function AdminPosts() {
                     )}
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted tabular">
+                    {STATUS_LABEL[p.status] && (
+                      <Link to={`/admin/duyet-bai${STATUS_PARAM[p.status]}`} className="inline-flex min-h-7 items-center border-[1.5px] border-ink px-1.5 font-semibold text-ink no-underline hover:bg-ink-wash">
+                        {STATUS_LABEL[p.status]}
+                      </Link>
+                    )}
                     <span>{p.likesCount} thích</span>
                     <span>{p.commentsCount} bình luận</span>
                     {p.reports > 0 && (

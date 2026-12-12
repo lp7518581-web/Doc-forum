@@ -2,16 +2,17 @@ import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { Bookmark, Flag, Heart, Hospital, MessageCircle, MessagesSquare, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/misc'
-import { BrandStripe, RatingMark, SpecialtyTag } from '~/components/doc'
+import { BrandStripe, RatingMark, SpecialtyTag, VerifiedMark } from '~/components/doc'
 import { cn } from '~/lib/utils'
 import { sameId, timeAgo } from '~/utils/format'
-import { isDiscussion } from '~/utils/constants'
+import { isDiscussion, isPublicPost } from '~/utils/constants'
+import { ModerationNote } from '~/components/ModerationNote'
 
-// Nơi khám bấm được để lọc bảng tin; chạy như chữ thường, dấu "·" dính chữ trước
+// Nơi khám bấm được để lọc bảng tin; chạy như chữ thường, dấu "·" dính chữ trước.
+// Mọi bài đều ở Hà Nội nên chỉ hiện bệnh viện.
 function Place({ post, onFilterPlace }) {
   const parts = [
-    post.workplace && { label: post.workplace, filter: { city: post.city || '', workplace: post.workplace } },
-    post.city && { label: post.city, filter: { city: post.city, workplace: '' } }
+    post.workplace && { label: post.workplace, filter: { workplace: post.workplace } }
   ].filter(Boolean)
   // Nút là khối inline nên trình duyệt được ngắt dòng ngay sau nó: dấu "·" phía sau phải nằm cùng cụm nowrap với nút
   return parts.map((part, i) => (
@@ -79,6 +80,8 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
   const canReport = !preview && !isOwner && Boolean(onReport)
   const specialty = post.tags?.[0]
   const discussion = isDiscussion(post)
+  // Bài chờ duyệt / bị từ chối / tạm ẩn (chỉ tác giả thấy trên trang cá nhân): chưa thích, bình luận, lưu được
+  const locked = !preview && !isPublicPost(post)
 
   return (
     <motion.article
@@ -101,6 +104,8 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
         <BrandStripe vertical size={22} />
       </div>
 
+      {locked && <ModerationNote post={post} compact className="mx-1.5 border-b border-rule px-3.5 py-2 sm:px-4" />}
+
       {/* Thân */}
       <div className="flex gap-5 px-4 pb-3.5 pt-4 sm:px-6">
         <div className="min-w-0 flex-1">
@@ -118,6 +123,7 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
               <Hospital aria-hidden className="mt-[3px] size-[18px] shrink-0 text-ink" />
               <span>
                 <strong className="font-bold">{post.doctor ? `BS. ${post.doctor}` : 'Chưa ghi tên bác sĩ'}</strong>
+                {post.doctorVerified && <VerifiedMark verified compact className="ml-1" />}
                 <Place post={post} onFilterPlace={preview ? null : onFilterPlace} />
               </span>
             </p>
@@ -153,19 +159,19 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
         <div className="relative z-10 ml-auto flex items-center">
           <button
             type="button"
-            disabled={preview}
+            disabled={preview || locked}
             aria-pressed={liked}
             aria-label={liked ? 'Bỏ thích' : 'Thích'}
             title={liked ? 'Bỏ thích' : 'Thích bài này'}
             onClick={() => onLike?.(post)}
-            className={cn('grid size-11 place-items-center transition-colors hover:bg-ink-wash', liked ? 'text-mark' : 'text-ink')}
+            className={cn('grid size-11 place-items-center transition-colors hover:bg-ink-wash', liked ? 'text-mark' : 'text-ink', locked && 'text-pencil hover:bg-transparent')}
           >
             <Heart className={cn('size-5', liked && 'fill-current')} />
           </button>
-          <button type="button" disabled={preview} aria-label="Mở bình luận" title="Bình luận" onClick={() => onOpen?.(post, 'B')} className="grid size-11 place-items-center text-ink transition-colors hover:bg-ink-wash">
+          <button type="button" disabled={preview || locked} aria-label="Mở bình luận" title="Bình luận" onClick={() => onOpen?.(post, 'B')} className={cn('grid size-11 place-items-center text-ink transition-colors hover:bg-ink-wash', locked && 'text-pencil hover:bg-transparent')}>
             <MessageCircle className="size-5" />
           </button>
-          <SaveToggle saved={saved} disabled={preview} onToggle={() => onSave?.(post)} />
+          {!locked && <SaveToggle saved={saved} disabled={preview} onToggle={() => onSave?.(post)} />}
           {/* Bài của mình: sửa / xoá. Bài người khác: báo cáo (không có onReport — vd. quản trị viên — thì không hiện) */}
           {(isOwner || canReport) && (
             <DropdownMenu>

@@ -9,8 +9,10 @@ import Saved from './pages/Saved'
 import Assistant from './pages/Assistant'
 import AdminLayout, { AdminIndex } from './pages/admin/AdminLayout'
 import AdminPosts from './pages/admin/AdminPosts'
+import AdminModeration from './pages/admin/AdminModeration'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminRequests from './pages/admin/AdminRequests'
+import AdminDirectory from './pages/admin/AdminDirectory'
 
 // Đổi trang thì về đầu trang (mở / đóng hộp chi tiết bằng ?post= thì không)
 function ScrollToTop() {
@@ -36,8 +38,10 @@ function App() {
         {/* Khu quản trị: giao diện riêng, chỉ ba mục quản lý */}
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminIndex />} />
+          <Route path="duyet-bai" element={<AdminModeration />} />
           <Route path="bai-viet" element={<AdminPosts />} />
           <Route path="nguoi-dung" element={<AdminUsers />} />
+          <Route path="danh-ba" element={<AdminDirectory />} />
           <Route path="yeu-cau" element={<AdminRequests />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

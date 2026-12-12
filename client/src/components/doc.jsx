@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { animate, useReducedMotion } from 'motion/react'
-import { Star, StarHalf } from 'lucide-react'
+import { BadgeCheck, CircleDashed, Star, StarHalf } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
@@ -116,6 +116,26 @@ export function Magnitude({ value, max }) {
   return (
     <span aria-hidden className="grid w-4 place-items-center">
       <span className="bg-ink" style={{ width: size, height: size }} />
+    </span>
+  )
+}
+
+/* Trạng thái bác sĩ / bệnh viện trong danh bạ. Không chỉ dựa vào màu: luôn có chữ (compact: chữ cho trình đọc màn hình).
+   compact + chưa xác minh: không hiện gì, để bảng tin không rối; hộp chi tiết và hồ sơ luôn ghi rõ. */
+export function VerifiedMark({ verified, compact = false, className }) {
+  if (verified) {
+    return (
+      <span className={cn('inline-flex items-center gap-1 align-[-3px] text-ink', className)} title="Quản trị viên đã đối chiếu với nguồn công khai">
+        <BadgeCheck aria-hidden className="size-[18px] shrink-0" strokeWidth={2} />
+        <span className={compact ? 'sr-only' : 'text-sm font-semibold'}>Đã xác minh</span>
+      </span>
+    )
+  }
+  if (compact) return null
+  return (
+    <span className={cn('inline-flex items-center gap-1 align-[-3px] text-muted', className)} title="Người dùng đề xuất, quản trị viên chưa đối chiếu">
+      <CircleDashed aria-hidden className="size-4 shrink-0" strokeWidth={2} />
+      <span className="text-sm">Chưa xác minh</span>
     </span>
   )
 }

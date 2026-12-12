@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUp, RotateCcw, Send, TriangleAlert } from 'lucide-react'
+import { ArrowUp, Bot, RotateCcw, Send, TriangleAlert } from 'lucide-react'
 import { assistantApi } from '~/api'
 import { useAuth } from '~/context/AuthContext'
 import AppShell from '~/components/AppShell'
@@ -13,16 +13,13 @@ import { cn } from '~/lib/utils'
 
 const STORE = 'docforum:assistant' // giữ cuộc trò chuyện khi chuyển trang trong cùng phiên
 const MAX = 500
-const FALLBACK_STARTERS = [
-  'Làm sao để kể trải nghiệm khám?',
-  'Điểm của bác sĩ được tính thế nào?',
-  'Bài thảo luận khác bài đánh giá ra sao?',
-  'Làm sao lưu bài để đọc lại?'
-]
+const FALLBACK_STARTERS = ['Làm sao để kể trải nghiệm khám?', 'Điểm của bác sĩ được tính thế nào?', 'Bài thảo luận khác bài đánh giá ra sao?', 'Làm sao lưu bài để đọc lại?']
 const TOPICS = [
+  { title: 'Bác sĩ và bệnh viện', text: 'Bác sĩ khoa nào ở bệnh viện nào, điểm cộng đồng chấm', ai: true },
+  { title: 'Bài của bạn', text: 'Vì sao bài chờ duyệt, bị từ chối hay tạm ẩn', ai: true },
   { title: 'Đăng bài và thảo luận', text: 'Kể trải nghiệm, mở thảo luận, sửa và xoá bài' },
   { title: 'Điểm và xếp hạng', text: 'Điểm bác sĩ tính ra sao, "ít dữ liệu" là gì' },
-  { title: 'Lưu bài, tìm và lọc', text: 'Bài đã lưu, tìm bác sĩ theo khoa, tỉnh, bệnh viện' },
+  { title: 'Lưu bài, tìm và lọc', text: 'Bài đã lưu, tìm bác sĩ theo khoa, bệnh viện' },
   { title: 'Tài khoản', text: 'Đăng nhập Google, ảnh đại diện, tài khoản bị khoá' },
   { title: 'Báo cáo và liên hệ', text: 'Báo cáo bài sai, gửi yêu cầu cho quản trị viên' }
 ]
@@ -38,9 +35,17 @@ const load = () => {
   }
 }
 
-// Một lượt của trợ lý: các đoạn trả lời, nút điều hướng, chuyển quản trị viên, câu hỏi gợi ý tiếp
+// Văn bản của một lượt, gửi kèm câu hỏi mới để trợ lý AI hiểu câu hỏi nối tiếp
+const historyOf = (turns) =>
+  turns
+    .slice(-6)
+    .map((t) => (t.role === 'user' ? { role: 'user', text: t.text } : { role: 'assistant', text: (t.answer || []).join(' ') }))
+    .filter((t) => t.text)
+
+// Một lượt của trợ lý: các đoạn trả lời, căn cứ (nếu do AI trả lời), nút điều hướng, chuyển quản trị viên, câu hỏi gợi ý tiếp
 function AssistantTurn({ turn, question, onAsk, last }) {
   const warning = turn.tone === 'warning'
+  const ai = turn.source === 'ai'
   return (
     <li className="flex gap-3">
       <span aria-hidden className="grid size-9 shrink-0 place-items-center border-[1.5px] border-ink bg-white">
@@ -56,6 +61,15 @@ function AssistantTurn({ turn, question, onAsk, last }) {
             </p>
           ))}
         </div>
+        {ai && (
+          <p className="mt-2 flex max-w-[62ch] items-start gap-1.5 text-sm text-muted">
+            <Bot aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-faded" />
+            <span>
+              Trả lời bởi AI, có thể chưa chính xác
+              {turn.sources?.length > 0 && <> · dựa trên {turn.sources.map((s) => s.label).join('; ')}</>}
+            </span>
+          </p>
+        )}
         {(turn.links?.length > 0 || turn.handoff) && (
           <div className="mt-3 flex flex-wrap gap-2">
             {turn.links?.map((l) => (
@@ -91,12 +105,13 @@ function AssistantTurn({ turn, question, onAsk, last }) {
   )
 }
 
-// Trang Trợ lý: hỏi đáp về cách dùng Doc Forum. Giai đoạn 1 trả lời từ bộ câu hỏi thường gặp ở máy chủ;
-// sau này máy chủ nối thêm mô hình ngôn ngữ mà trang này không phải đổi.
+// Trang Trợ lý: hỏi đáp về Doc Forum. Máy chủ trả lời bằng AI (RAG: hướng dẫn, quy tắc, danh bạ bác sĩ, bài của bạn)
+// khi đã cấu hình model, còn không thì từ bộ câu hỏi thường gặp; định dạng trả về như nhau.
 function Assistant() {
   const { user } = useAuth()
   const [turns, setTurns] = useState(load) // [{ role: 'user', text } | { role: 'assistant', answer, links, suggestions, handoff, tone }]
   const [starters, setStarters] = useState(FALLBACK_STARTERS)
+  const [aiOn, setAiOn] = useState(false)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const listRef = useRef(null)
@@ -105,7 +120,10 @@ function Assistant() {
   useEffect(() => {
     assistantApi
       .starters()
-      .then((res) => res.starters?.length && setStarters(res.starters))
+      .then((res) => {
+        if (res.starters?.length) setStarters(res.starters)
+        setAiOn(Boolean(res.ai))
+      })
       .catch(() => {})
   }, [])
 
@@ -118,11 +136,12 @@ function Assistant() {
   const ask = async (text) => {
     const question = text.trim().slice(0, MAX)
     if (!question || busy) return
+    const history = historyOf(turns)
     setTurns((t) => [...t, { role: 'user', text: question }])
     setDraft('')
     setBusy(true)
     try {
-      const res = await assistantApi.ask(question)
+      const res = await assistantApi.ask(question, history)
       setTurns((t) => [...t, { role: 'assistant', ...res }])
     } catch (error) {
       setTurns((t) => [...t, { role: 'assistant', answer: [`Trợ lý chưa trả lời được: ${error.message}`, 'Bạn thử hỏi lại sau ít phút nhé.'], suggestions: [] }])
@@ -145,7 +164,11 @@ function Assistant() {
         <div className="min-w-0">
           <h1 className="hand text-[2.375rem] leading-[0.98] text-ink sm:text-[3.25rem]">Trợ lý</h1>
           <div aria-hidden className="mb-2.5 mt-2.5 h-1 w-28 bg-ink sm:w-40" />
-          <p className="max-w-[60ch] text-muted">Hỏi về cách dùng Doc Forum: đăng bài, điểm bác sĩ, lưu bài, tài khoản, liên hệ quản trị viên. Trợ lý không tư vấn y khoa.</p>
+          <p className="max-w-[60ch] text-muted">
+            {aiOn
+              ? 'Hỏi về cách dùng Doc Forum, bác sĩ và bệnh viện ở Hà Nội trong danh bạ, hay vì sao bài của bạn chưa hiện. Trợ lý không tư vấn y khoa.'
+              : 'Hỏi về cách dùng Doc Forum: đăng bài, điểm bác sĩ, lưu bài, tài khoản, liên hệ quản trị viên. Trợ lý không tư vấn y khoa.'}
+          </p>
 
           <JCard as="section" aria-label="Trò chuyện với trợ lý" className="mt-6 flex flex-col">
             {/* Nhãn trên như bìa băng */}
@@ -168,7 +191,8 @@ function Assistant() {
                   <div className="min-w-0">
                     <p className="hand text-base leading-none text-ink-faded">Trợ lý</p>
                     <p className="mt-1.5 max-w-[58ch] text-[1.0625rem] leading-relaxed">
-                      Chào {user ? user.name : 'bạn'}! Mình trả lời các câu hỏi về cách dùng Doc Forum. Chọn một câu bên dưới hoặc tự gõ câu hỏi.
+                      Chào {user ? user.name : 'bạn'}! Mình trả lời các câu hỏi về cách dùng Doc Forum{aiOn ? ', bác sĩ trong danh bạ và bài của bạn' : ''}. Chọn một câu bên dưới
+                      hoặc tự gõ câu hỏi.
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       {starters.map((s) => (
@@ -249,7 +273,7 @@ function Assistant() {
               Trợ lý trả lời được gì
             </h2>
             <ol>
-              {TOPICS.map((t, i) => (
+              {TOPICS.filter((t) => aiOn || !t.ai).map((t, i) => (
                 <TrackRow key={t.title} no={trackNo(i)}>
                   <span className="block text-[0.9375rem] font-semibold leading-snug">{t.title}</span>
                   <span className="block text-sm text-muted">{t.text}</span>
@@ -257,7 +281,9 @@ function Assistant() {
               ))}
             </ol>
             <p className="mt-3 text-sm text-muted">
-              Đang thử nghiệm: trợ lý trả lời từ bộ câu hỏi thường gặp có sẵn. Câu nào chưa có, bạn gửi thẳng cho quản trị viên.
+              {aiOn
+                ? 'Trợ lý dùng AI, trả lời dựa trên hướng dẫn của trang, quy tắc cộng đồng, danh bạ bác sĩ và điểm do cộng đồng chấm; đăng nhập thì xem được cả trạng thái bài của bạn. AI có thể nhầm, câu nào chưa rõ bạn gửi cho quản trị viên.'
+                : 'Trợ lý trả lời từ bộ câu hỏi thường gặp có sẵn. Câu nào chưa có, bạn gửi thẳng cho quản trị viên.'}
             </p>
           </JCard>
           <div className="border-2 border-dashed border-rule-strong bg-white px-4 py-3.5 text-sm text-body">

@@ -50,15 +50,22 @@ export const messageApi = {
 // Trợ lý hỏi đáp về cách dùng trang (khách cũng hỏi được)
 export const assistantApi = {
   starters: () => data(axiosClient.get('/assistant')),
-  ask: (question) => data(axiosClient.post('/assistant/ask', { question }))
+  ask: (question, history = []) => data(axiosClient.post('/assistant/ask', { question, history }))
 }
 
 export const rankingApi = {
   get: () => data(axiosClient.get('/ranking'))
 }
 
+// Danh bạ bác sĩ và bệnh viện
 export const doctorApi = {
+  search: (params) => data(axiosClient.get('/doctors/search', { params })),
+  profile: (id) => data(axiosClient.get(`/doctors/profile/${id}`)),
   posts: (doctorId) => data(axiosClient.get('/doctors/posts', { params: { doctorId } }))
+}
+
+export const facilityApi = {
+  list: (city) => data(axiosClient.get('/facilities', { params: city ? { city } : {} }))
 }
 
 export const contactApi = {
@@ -78,5 +85,29 @@ export const adminApi = {
   postReports: (id) => data(axiosClient.get(`/admin/posts/${id}/reports`)),
   dismissReports: (id) => data(axiosClient.post(`/admin/posts/${id}/reports/dismiss`)),
   users: () => data(axiosClient.get('/admin/users')),
-  setBanned: (id, banned, reason) => data(axiosClient.patch(`/admin/users/${id}/ban`, { banned, reason }))
+  setBanned: (id, banned, reason) => data(axiosClient.patch(`/admin/users/${id}/ban`, { banned, reason })),
+  // Danh bạ bác sĩ, bệnh viện
+  directory: () => data(axiosClient.get('/admin/directory')),
+  createDoctor: (body) => data(axiosClient.post('/admin/doctors', body)),
+  updateDoctor: (id, body) => data(axiosClient.patch(`/admin/doctors/${id}`, body)),
+  mergeDoctor: (id, targetId) => data(axiosClient.post(`/admin/doctors/${id}/merge`, { targetId })),
+  removeDoctor: (id) => data(axiosClient.delete(`/admin/doctors/${id}`)),
+  createFacility: (body) => data(axiosClient.post('/admin/facilities', body)),
+  updateFacility: (id, body) => data(axiosClient.patch(`/admin/facilities/${id}`, body)),
+  mergeFacility: (id, targetId) => data(axiosClient.post(`/admin/facilities/${id}/merge`, { targetId })),
+  removeFacility: (id) => data(axiosClient.delete(`/admin/facilities/${id}`)),
+  // Đồng bộ danh bạ từ nguồn công khai
+  directorySources: () => data(axiosClient.get('/admin/directory/sources')),
+  syncDirectory: (source = 'all') => data(axiosClient.post('/admin/directory/sync', { source })),
+  stopSync: () => data(axiosClient.post('/admin/directory/sync/stop')),
+  // Duyệt bài theo rủi ro
+  moderation: (status = 'pending') => data(axiosClient.get('/admin/moderation', { params: { status } })),
+  moderationCounts: () => data(axiosClient.get('/admin/moderation/counts')),
+  approvePost: (id) => data(axiosClient.post(`/admin/moderation/${id}/approve`)),
+  rejectPost: (id, reason, message) => data(axiosClient.post(`/admin/moderation/${id}/reject`, { reason, message })),
+  moderateBulk: (ids, action, reason, message) => data(axiosClient.post('/admin/moderation/bulk', { ids, action, reason, message })),
+  // Lớp AI hỗ trợ duyệt (RAG + Gemini / Ollama / OpenAI)
+  aiStatus: () => data(axiosClient.get('/admin/moderation/ai')),
+  analyzePost: (id) => data(axiosClient.post(`/admin/moderation/${id}/ai`, {}, { timeout: 120000 })),
+  reindexAi: () => data(axiosClient.post('/admin/moderation/ai/reindex', {}, { timeout: 300000 }))
 }

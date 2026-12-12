@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, CheckCheck, Flag, Heart, LifeBuoy, MessageCircle, UserCheck, X } from 'lucide-react'
+import { Ban, Check, CheckCheck, Clock, EyeOff, Flag, Heart, LifeBuoy, MessageCircle, UserCheck, X, Stethoscope, BadgeCheck } from 'lucide-react'
 import { friendApi } from '~/api'
 import { Button } from '~/components/ui/button'
 import { Avatar, Skeleton } from '~/components/ui/misc'
@@ -25,7 +25,14 @@ const TYPE_ICON = {
   contact_reply: LifeBuoy,
   contact_status: LifeBuoy,
   post_report: Flag,
-  report_result: Flag
+  report_result: Flag,
+  doctor_proposed: Stethoscope,
+  doctor_verified: BadgeCheck,
+  post_pending: Clock,
+  post_approved: BadgeCheck,
+  post_rejected: Ban,
+  post_hidden: EyeOff,
+  post_held: Clock
 }
 
 // Thông báo: lời mời kết bạn + hoạt động
@@ -74,7 +81,8 @@ export function InboxPanel({ inbox, onOpenPost, onOpenProfile }) {
         <ul>
           {notifications.map((noti) => {
             const id = String(noti._id)
-            const from = noti.fromUserInfo || {}
+            // Thông báo hệ thống (vd. bài tự tạm ẩn) không có người gửi
+            const from = noti.fromUserInfo?.name ? noti.fromUserInfo : { name: 'Doc Forum' }
             return (
               <li key={id}>
                 <button

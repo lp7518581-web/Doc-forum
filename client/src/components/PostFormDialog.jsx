@@ -9,7 +9,9 @@ import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
 import { Button } from '~/components/ui/button'
 import { FieldHint, Input, Label, Textarea } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
-import { CITIES, SPECIALTIES, WORKPLACES_BY_CITY, kindOf } from '~/utils/constants'
+import DoctorPicker from '~/components/DoctorPicker'
+import { SPECIALTIES, kindOf } from '~/utils/constants'
+import { selectionError, selectionFromPost, selectionPayload, selectionPreview } from '~/utils/doctorSelection'
 import { uploadImageToCloudinary } from '~/utils/uploadImage'
 import { emitPostChange, emitPostsChanged } from '~/utils/postEvents'
 import { cn } from '~/lib/utils'
@@ -21,9 +23,7 @@ const fromPost = (post, kind) => ({
   kind: post ? kindOf(post) : kind === 'discussion' ? 'discussion' : 'review',
   title: post?.title || '',
   content: post?.content || '',
-  doctor: post?.doctor || '',
-  city: post?.city || '',
-  workplace: post?.workplace || '',
+  doctor: selectionFromPost(post),
   specialty: post?.tags?.[0] || '',
   rating: Number(post?.rating) || 0,
   imageUrl: post?.imageUrl || ''
@@ -108,9 +108,15 @@ function KindPicker({ value, onChange }) {
 }
 
 // Đăng bài mới (post = undefined; kind = loại bài chọn sẵn) hoặc sửa bài của mình
+// Một câu giải thích vì sao bài cần duyệt (nhãn do máy chủ gửi về)
+const pendingWhy = (flags = []) => {
+  const labels = flags.filter((f) => f.code !== 'mode_all').map((f) => f.label.toLowerCase())
+  return labels.length ? `Cần xem trước vì: ${labels.join('; ')}. Bạn xem trạng thái ở trang cá nhân.` : 'Bạn xem trạng thái ở trang cá nhân và nhận thông báo khi có kết quả.'
+}
+
 function PostFormDialog({ open, onClose, post, kind: initialKind = 'review' }) {
   const { user } = useAuth()
-  const ids = { rating: useId(), workplaces: useId() }
+  const ids = { rating: useId() }
   const editing = Boolean(post)
   const [form, setForm] = useState(() => fromPost(post, initialKind))
   const [imageFile, setImageFile] = useState(null)
@@ -131,9 +137,14 @@ function PostFormDialog({ open, onClose, post, kind: initialKind = 'review' }) {
   const discussion = form.kind === 'discussion'
   const errors = {
     title: !form.title.trim() ? (discussion ? 'Hãy đặt tiêu đề cho thảo luận.' : 'Hãy đặt tiêu đề cho trải nghiệm.') : '',
-    content: !form.content.trim() ? (discussion ? 'Hãy viết nội dung bạn muốn chia sẻ hoặc hỏi.' : 'Hãy kể lại trải nghiệm của bạn.') : ''
+    content: !form.content.trim() ? (discussion ? 'Hãy viết nội dung bạn muốn chia sẻ hoặc hỏi.' : 'Hãy kể lại trải nghiệm của bạn.') : '',
+    doctor: discussion ? '' : selectionError(form.doctor)
   }
-  const invalid = Boolean(errors.title || errors.content)
+  const invalid = Boolean(errors.title || errors.content || errors.doctor)
+
+  // Chọn bác sĩ có chuyên khoa mà bài chưa chọn khoa: điền sẵn khoa của bác sĩ
+  const setDoctor = (doctor) =>
+    setForm((prev) => ({ ...prev, doctor, specialty: prev.specialty || (doctor?.mode === 'existing' && doctor.doctor.specialty) || '' }))
 
   const localImageUrl = useMemo(() => (imageFile ? URL.createObjectURL(imageFile) : null), [imageFile])
   useEffect(() => () => localImageUrl && URL.revokeObjectURL(localImageUrl), [localImageUrl])
@@ -146,14 +157,26 @@ function PostFormDialog({ open, onClose, post, kind: initialKind = 'review' }) {
       const imageUrl = imageFile ? await uploadImageToCloudinary(imageFile) : form.imageUrl
       const common = { kind: form.kind, title: form.title.trim(), content: form.content.trim(), tags: form.specialty ? [form.specialty] : [], imageUrl }
       // Bài thảo luận không gửi bác sĩ, nơi khám, điểm (máy chủ cũng bỏ qua nếu có)
-      const payload = discussion ? common : { ...common, doctor: form.doctor.trim(), city: form.city, workplace: form.workplace.trim(), rating: form.rating }
+      // Bác sĩ gửi bằng doctorId (có trong danh bạ) hoặc newDoctor (đề xuất mới); máy chủ tự điền nơi khám
+      const payload = discussion ? common : { ...common, ...selectionPayload(form.doctor, form.specialty), rating: form.rating }
       if (editing) {
-        emitPostChange(await postApi.update(post._id, payload))
-        toast.success('Đã lưu thay đổi.')
+        const updated = await postApi.update(post._id, payload)
+        emitPostChange(updated)
+        // Bản sửa có thể đưa bài về hàng chờ (thêm số điện thoại, link…) hoặc gửi lại bài bị từ chối
+        if (updated?.status === 'pending' && post.status !== 'pending') {
+          emitPostsChanged() // bài rời bảng tin công khai: các danh sách tải lại
+          toast.success(post.status === 'rejected' ? 'Đã lưu và gửi duyệt lại.' : 'Đã lưu. Bài cần quản trị viên xem lại trước khi hiện tiếp.', { description: pendingWhy(updated.moderation?.flags) })
+        } else {
+          toast.success('Đã lưu thay đổi.')
+        }
       } else {
-        await postApi.create(payload)
+        const created = await postApi.create(payload)
         emitPostsChanged()
-        toast.success(discussion ? 'Đã mở thảo luận của bạn.' : 'Đã đăng trải nghiệm của bạn.')
+        if (created?.status === 'pending') {
+          toast.success('Đã gửi bài, đang chờ quản trị viên duyệt.', { description: pendingWhy(created.flags), duration: 8000 })
+        } else {
+          toast.success(discussion ? 'Đã mở thảo luận của bạn.' : 'Đã đăng trải nghiệm của bạn.')
+        }
       }
       onClose()
     } catch (error) {
@@ -169,9 +192,7 @@ function PostFormDialog({ open, onClose, post, kind: initialKind = 'review' }) {
     kind: form.kind,
     title: form.title,
     content: form.content,
-    doctor: form.doctor,
-    city: form.city,
-    workplace: form.workplace,
+    ...(discussion ? {} : selectionPreview(form.doctor)),
     rating: form.rating,
     tags: form.specialty ? [form.specialty] : [],
     imageUrl: localImageUrl || form.imageUrl,
@@ -211,49 +232,18 @@ function PostFormDialog({ open, onClose, post, kind: initialKind = 'review' }) {
                 </div>
               ) : (
                 <>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="pf-doctor">Tên bác sĩ</Label>
-                    <Input id="pf-doctor" className="mt-1.5" value={form.doctor} onChange={(e) => set('doctor')(e.target.value)} placeholder="VD: Nguyễn Văn An" />
-                  </div>
-                  <div>
-                    <Label>Chuyên khoa</Label>
-                    <Select floating={false} label="Chuyên khoa" value={form.specialty} onValueChange={set('specialty')} className="mt-1.5">
-                      <SelectItem value="">Chưa chọn</SelectItem>
-                      {SPECIALTIES.map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {s}
-                        </SelectItem>
-                      ))}
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Tỉnh / thành</Label>
-                    <Select floating={false} label="Tỉnh / thành" value={form.city} onValueChange={(v) => setForm((prev) => ({ ...prev, city: v, workplace: '' }))} className="mt-1.5">
-                      <SelectItem value="">Chưa chọn</SelectItem>
-                      {CITIES.map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="pf-workplace">Bệnh viện / nơi khám</Label>
-                    <Input
-                      id="pf-workplace"
-                      className="mt-1.5"
-                      list={ids.workplaces}
-                      value={form.workplace}
-                      onChange={(e) => set('workplace')(e.target.value)}
-                      placeholder={form.city ? 'Chọn gợi ý hoặc gõ tên khác' : 'VD: Bệnh viện Bạch Mai'}
-                    />
-                    <datalist id={ids.workplaces}>
-                      {(WORKPLACES_BY_CITY[form.city] || Object.values(WORKPLACES_BY_CITY).flat()).map((w) => (
-                        <option key={w} value={w} />
-                      ))}
-                    </datalist>
-                  </div>
+                <DoctorPicker value={form.doctor} onChange={setDoctor} error={touched ? errors.doctor : ''} />
+
+                <div className="sm:max-w-[calc(50%-0.5rem)]">
+                  <Label>Chuyên khoa bạn đi khám</Label>
+                  <Select floating={false} label="Chuyên khoa" value={form.specialty} onValueChange={set('specialty')} className="mt-1.5">
+                    <SelectItem value="">Chưa chọn</SelectItem>
+                    {SPECIALTIES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </Select>
                 </div>
 
                 <div>

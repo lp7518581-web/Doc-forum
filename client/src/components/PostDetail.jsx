@@ -8,13 +8,15 @@ import { useAuth } from '~/context/AuthContext'
 import PostFormDialog from '~/components/PostFormDialog'
 import ReportDialog from '~/components/ReportDialog'
 import CommentComposer from '~/components/CommentComposer'
-import { BrandStripe, ConfirmDialog, EmptyState, RatingMark, TrackRow, trackNo } from '~/components/doc'
+import { BrandStripe, ConfirmDialog, EmptyState, RatingMark, TrackRow, VerifiedMark, trackNo } from '~/components/doc'
+import DoctorDialog from '~/components/DoctorDialog'
 import { Button } from '~/components/ui/button'
 import { Avatar, Skeleton, Tabs, TabsList, TabsTrigger } from '~/components/ui/misc'
 import { Dialog, DialogContent } from '~/components/ui/dialog'
 import { emitPostChange, emitPostsChanged, onPostChange } from '~/utils/postEvents'
 import { dateTime, sameId, timeAgo } from '~/utils/format'
-import { isDiscussion } from '~/utils/constants'
+import { isDiscussion, isPublicPost } from '~/utils/constants'
+import { ModerationNote } from '~/components/ModerationNote'
 import { DiscussionMark } from '~/components/PostBox'
 
 function Field({ label, children }) {
@@ -59,6 +61,7 @@ function PostDetail() {
   const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [reporting, setReporting] = useState(false)
+  const [doctorOpen, setDoctorOpen] = useState(null)
 
   const close = useCallback(() => {
     const next = new URLSearchParams(params)
@@ -102,6 +105,8 @@ function PostDetail() {
   const liked = user ? likes.some((id) => sameId(id, user._id)) : false
   const comments = post?.comments || []
   const isOwner = sameId(post?.author?._id, user?._id)
+  // Bài chờ duyệt / bị từ chối / tạm ẩn: chỉ tác giả và quản trị viên mở được, chưa thích / bình luận / lưu / báo cáo
+  const locked = Boolean(post) && !isPublicPost(post)
   const discussion = isDiscussion(post)
   const saved = post ? savedIds.has(String(post._id)) : false
 
@@ -150,6 +155,7 @@ function PostDetail() {
     <div>
       <h2 className="hand text-balance text-[1.875rem] leading-[1.04] text-ink sm:text-[2.375rem]">{post.title}</h2>
       <div aria-hidden className="mb-4 mt-2.5 h-[3px] max-w-[360px] bg-ink" />
+      {locked && <ModerationNote post={post} className="mb-5" />}
       {discussion ? (
         <dl className="mb-5">
           <Field label="Loại bài">
@@ -159,7 +165,27 @@ function PostDetail() {
         </dl>
       ) : (
         <dl className="mb-5">
-          <Field label="Bác sĩ">{post.doctor ? `BS. ${post.doctor}` : <span className="font-normal text-muted">Chưa ghi</span>}</Field>
+          <Field label="Bác sĩ">
+            {post.doctor ? (
+              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                {post.doctorId ? (
+                  <button
+                    type="button"
+                    onClick={() => setDoctorOpen({ _id: String(post.doctorId), doctor: post.doctor, workplace: post.workplace, city: post.city })}
+                    className="text-left font-semibold text-ink underline decoration-[1.5px] underline-offset-[3px] hover:decoration-2"
+                  >
+                    BS. {post.doctor}
+                    <span className="sr-only"> (xem hồ sơ bác sĩ)</span>
+                  </button>
+                ) : (
+                  <span>BS. {post.doctor}</span>
+                )}
+                {post.doctorId && <VerifiedMark verified={Boolean(post.doctorVerified)} />}
+              </span>
+            ) : (
+              <span className="font-normal text-muted">Chưa ghi</span>
+            )}
+          </Field>
           <Field label="Nơi khám">{[post.workplace, post.city].filter(Boolean).join(' · ') || <span className="font-normal text-muted">Chưa ghi</span>}</Field>
           {post.tags?.[0] && <Field label="Chuyên khoa">{post.tags[0]}</Field>}
           <Field label="Đánh giá">
@@ -183,19 +209,19 @@ function PostDetail() {
         {discussion ? 'Đây là chia sẻ cá nhân trong cộng đồng, không thay cho lời khuyên của bác sĩ.' : 'Đây là trải nghiệm cá nhân của người bệnh, không thay cho lời khuyên của bác sĩ.'}
       </p>
       <div className="mt-5 flex flex-wrap gap-2 border-t border-rule pt-4">
-        <Button variant={liked ? 'destructive' : 'outline'} onClick={toggleLike} aria-pressed={liked}>
+        <Button variant={liked ? 'destructive' : 'outline'} onClick={toggleLike} aria-pressed={liked} disabled={locked}>
           <Heart className={liked ? 'fill-current' : ''} />
           {liked ? 'Đã thích' : 'Thích'} · <span className="tabular">{likes.length}</span>
         </Button>
         <Button variant="outline" onClick={() => setSide('B')}>
           <MessageCircle /> Xem <span className="tabular">{comments.length}</span> bình luận
         </Button>
-        <Button variant="outline" onClick={() => toggleSave(post)} aria-pressed={saved}>
+        <Button variant="outline" onClick={() => toggleSave(post)} aria-pressed={saved} disabled={locked}>
           <Bookmark className={saved ? 'fill-current' : ''} />
           {saved ? 'Đã lưu' : 'Lưu bài'}
         </Button>
         {/* Chỉ báo cáo được bài của người khác; khách được mời đăng nhập trước */}
-        {!isOwner && !user?.isAdmin && (
+        {!isOwner && !user?.isAdmin && !locked && (
           <Button
             variant="ghost"
             className="sm:ml-auto"
@@ -220,7 +246,9 @@ function PostDetail() {
 
   const sideB = post && (
     <div>
-      {user ? (
+      {locked ? (
+        <p className="mb-6 border-[1.5px] border-ink bg-ink-wash px-4 py-3 text-[0.9375rem] text-body">Bình luận mở khi bài được duyệt và hiện trên diễn đàn.</p>
+      ) : user ? (
         <div className="mb-6">
           <CommentComposer placeholder="Viết bình luận của bạn…" submitLabel="Gửi bình luận" onSubmit={addComment} />
         </div>
@@ -262,6 +290,7 @@ function PostDetail() {
                 </span>
               )}
               {user &&
+                !locked &&
                 (replyTo === comment._id ? (
                   <span className="mt-3 block">
                     <CommentComposer
@@ -368,6 +397,16 @@ function PostDetail() {
         </>
       )}
       {!isOwner && <ReportDialog post={reporting ? post : null} onClose={() => setReporting(false)} />}
+      <DoctorDialog
+        doctor={doctorOpen}
+        onClose={() => setDoctorOpen(null)}
+        onOpenPost={(id) => {
+          const next = new URLSearchParams(params)
+          next.set('post', id)
+          next.delete('side')
+          setParams(next)
+        }}
+      />
     </>
   )
 }

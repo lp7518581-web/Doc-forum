@@ -1,5 +1,6 @@
 import { GET_DB } from '~/config/mongodb'
 import { ObjectId } from 'mongodb'
+import { PUBLIC_POST } from '~/models/postModel'
 
 const USER_COLLECTION_NAME = 'users'
 
@@ -151,14 +152,18 @@ export const UserModel = {
           pipeline: [
             {
               $match: {
+                ...PUBLIC_POST,
+                // '$$userId' là biến của $lookup (trước đây ghi nhầm '$userId' = trường không tồn tại nên luôn đếm 0 bài).
+                // author._id lưu dạng chuỗi; id hỏng thì bỏ qua thay vì làm lỗi cả truy vấn
                 $expr: {
                   $eq: [
-                    { $toObjectId: '$author._id' },
+                    { $convert: { input: '$author._id', to: 'objectId', onError: null, onNull: null } },
                     '$$userId'
                   ]
                 }
               }
-            }
+            },
+            { $project: { _id: 1 } }
           ],
           as: 'userPosts'
         }

@@ -7,7 +7,7 @@ import { friendRouter } from './friendRouters.js'
 import { notiRouter } from './notificationRouters.js'
 import { topRankRouter } from './topRankRouters.js'
 import { messagesRoute } from './messageRouters.js'
-import { doctorRoutes } from './doctorRouters.js'
+import { doctorRoutes, facilityRoutes } from './doctorRouters.js'
 import { contactRouter } from './contactRouters.js'
 import { adminRouter } from './adminRouters.js'
 import { assistantRouter } from './assistantRouters.js'
@@ -27,6 +27,7 @@ router.use('/notifications', notiRouter)
 router.use('/ranking', topRankRouter )
 router.use('/messages', messagesRoute)
 router.use('/doctors', doctorRoutes)
+router.use('/facilities', facilityRoutes)
 router.use('/contacts', contactRouter)
 router.use('/admin', adminRouter)
 router.use('/assistant', assistantRouter)

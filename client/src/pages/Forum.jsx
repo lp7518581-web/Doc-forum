@@ -11,7 +11,8 @@ import { RankingPanel, TopDoctorsStrip, useRanking } from '~/components/Ranking'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '~/components/ui/misc'
 
-const FILTER_KEYS = ['specialty', 'city', 'workplace', 'sort']
+// Chỉ có Hà Nội nên không còn lọc theo tỉnh / thành
+const FILTER_KEYS = ['specialty', 'workplace', 'sort']
 
 // Nút hành động chính: kể trải nghiệm / mở thảo luận theo tab đang xem (khách thì giải thích đăng nhập trước)
 // eslint-disable-next-line react-refresh/only-export-components
@@ -48,7 +49,7 @@ function Forum() {
 
   // Bộ lọc nằm trên URL: giữ được khi tải lại, quay lại, hoặc gửi đường dẫn
   const filters = useMemo(
-    () => ({ specialty: params.get('specialty') || '', city: params.get('city') || '', workplace: params.get('workplace') || '', sort: params.get('sort') || 'newest' }),
+    () => ({ specialty: params.get('specialty') || '', city: '', workplace: params.get('workplace') || '', sort: params.get('sort') || 'newest' }),
     [params]
   )
 
@@ -94,7 +95,7 @@ function Forum() {
   )
 
   const onCount = useCallback((n) => setCount(n), [])
-  const scope = [effectiveFilters.specialty && `khoa ${effectiveFilters.specialty}`, effectiveFilters.workplace || effectiveFilters.city].filter(Boolean).join(' · ')
+  const scope = [effectiveFilters.specialty && `khoa ${effectiveFilters.specialty}`, effectiveFilters.workplace].filter(Boolean).join(' · ')
   const unit = discussion ? 'bài thảo luận' : 'trải nghiệm'
 
   return (

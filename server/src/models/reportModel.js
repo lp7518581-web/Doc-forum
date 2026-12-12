@@ -49,6 +49,10 @@ export const ReportModel = {
     return Object.fromEntries(rows.map((r) => [String(r._id), r.count]))
   },
 
+  async countOpen(postId) {
+    return col().countDocuments({ postId: toId(postId), status: 'open' })
+  },
+
   async listByPost(postId) {
     const rows = await col().find({ postId: toId(postId) }).sort({ createdAt: -1 }).toArray()
     return rows.map(shape)

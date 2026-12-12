@@ -1,0 +1,11 @@
+node_modules
+build
+npm-debug.log*
+yarn-error.log*
+# Bí mật: không bao giờ đưa vào image
+.env
+.env.*
+!.env.example
+src/config/serviceAccount.json
+src/config/serviceAcount.json
+**/serviceAccount*.json

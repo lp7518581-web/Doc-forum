@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { ExternalLink } from 'lucide-react'
 import { doctorApi } from '~/api'
-import { BrandStripe, RatingMark, SpecialtyTag, TrackHead, TrackRow, trackNo } from '~/components/doc'
+import { BrandStripe, RatingMark, SpecialtyTag, TrackHead, TrackRow, VerifiedMark, trackNo } from '~/components/doc'
 import { Dialog, DialogContent } from '~/components/ui/dialog'
 import { Skeleton } from '~/components/ui/misc'
 import { dayMonthYear } from '~/utils/format'
 
 const countOf = (d) => (d?.ratings || []).filter((r) => typeof r === 'number' && r > 0).length
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
 
-// Hồ sơ bác sĩ dựng từ bài của cộng đồng: điểm trung bình + danh sách trải nghiệm
+/* Hồ sơ bác sĩ trong danh bạ: trạng thái xác minh + nguồn đối chiếu, điểm trung bình, các trải nghiệm.
+   doctor: ít nhất { _id }; phần còn lại (tên, nơi làm việc) hiện ngay trong lúc tải hồ sơ đầy đủ. */
 function DoctorDialog({ doctor, onClose, onOpenPost }) {
+  const [profile, setProfile] = useState(null)
   const [posts, setPosts] = useState([])
   const [status, setStatus] = useState('loading')
 
@@ -17,14 +27,18 @@ function DoctorDialog({ doctor, onClose, onOpenPost }) {
     if (!doctor?._id) return
     let alive = true
     setStatus('loading')
+    setProfile(null)
     doctorApi
-      .posts(doctor._id)
-      .then((res) => alive && (setPosts(res.posts || []), setStatus('ready')))
-      .catch((error) => alive && setStatus(error.message))
+      .profile(doctor._id)
+      .then((res) => alive && (setProfile(res.doctor), setPosts(res.posts || []), setStatus('ready')))
+      .catch((error) => alive && setStatus(error.message || 'Lỗi không rõ.'))
     return () => {
       alive = false
     }
   }, [doctor])
+
+  const d = { ...doctor, ...profile }
+  const verified = d.verification === 'verified'
 
   return (
     <Dialog open={Boolean(doctor)} onOpenChange={(open) => !open && onClose()}>
@@ -33,20 +47,51 @@ function DoctorDialog({ doctor, onClose, onOpenPost }) {
           <>
             <div className="flex items-start gap-3 pr-12">
               <div className="min-w-0 flex-1">
-                <DialogPrimitive.Title className="hand text-[2.125rem] leading-[1.05] text-ink">BS. {doctor.doctor}</DialogPrimitive.Title>
-                <p className="mt-1">{[doctor.workplace, doctor.city].filter(Boolean).join(' · ') || 'Chưa có nơi làm việc'}</p>
+                <DialogPrimitive.Title className="hand text-[2.125rem] leading-[1.05] text-ink">BS. {d.doctor}</DialogPrimitive.Title>
+                {d.title && <p className="mt-1 text-[0.9375rem] text-muted">{d.title}</p>}
+                <p className="mt-1">{[d.workplace, d.city].filter(Boolean).join(' · ') || 'Chưa rõ nơi làm việc'}</p>
               </div>
               <BrandStripe vertical size={28} />
             </div>
 
+            {/* Trạng thái trong danh bạ: luôn nói rõ ai đã kiểm tra gì */}
+            {(profile || d.verification) && (
+              <div className="mt-3 border-[1.5px] border-rule-strong bg-white px-3 py-2.5 text-[0.9375rem]">
+                <VerifiedMark verified={verified} />
+                <p className="mt-1 text-body">
+                  {verified ? (
+                    <>
+                      Tên và nơi làm việc đã được đối chiếu với nguồn công khai
+                      {/* Một bác sĩ có thể có hồ sơ ở nhiều nguồn (trang bệnh viện, Hello Bacsi) */}
+                      {(d.sources?.length ? d.sources : d.sourceUrl ? [{ label: hostOf(d.sourceUrl), url: d.sourceUrl }] : []).map((s, i) => (
+                        <span key={s.url}>
+                          {i === 0 ? ': ' : ', '}
+                          <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 break-all">
+                            {s.label || hostOf(s.url)}
+                            <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+                            <span className="sr-only">(mở tab mới)</span>
+                          </a>
+                        </span>
+                      ))}
+                      .
+                    </>
+                  ) : (
+                    'Bác sĩ do người dùng đề xuất hoặc lấy từ bài cũ. Quản trị viên chưa đối chiếu với nguồn công khai, nên chưa có trong bảng xếp hạng.'
+                  )}
+                </p>
+              </div>
+            )}
+
             <div className="mt-4 flex flex-wrap items-center gap-4 border-b border-t-2 border-b-rule border-t-ink py-3">
-              <RatingMark value={doctor.rating} size="lg" />
-              <span className="text-sm text-muted tabular">trung bình từ {countOf(doctor)} lượt chấm{countOf(doctor) < 3 && ' · ít dữ liệu'}</span>
+              <RatingMark value={d.rating} size="lg" />
+              <span className="text-sm text-muted tabular">
+                trung bình từ {countOf(d)} lượt chấm{countOf(d) < 3 && ' · ít dữ liệu'}
+              </span>
             </div>
 
-            {doctor.tags?.length > 0 && (
+            {d.tags?.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {doctor.tags.map((t) => (
+                {d.tags.map((t) => (
                   <SpecialtyTag key={t}>{t}</SpecialtyTag>
                 ))}
               </div>
@@ -56,7 +101,7 @@ function DoctorDialog({ doctor, onClose, onOpenPost }) {
               Trải nghiệm được kể
             </TrackHead>
             {status === 'loading' && [0, 1, 2].map((i) => <Skeleton key={i} className="mt-2 h-12" />)}
-            {status !== 'loading' && status !== 'ready' && <p className="py-3 text-muted">Chưa tải được danh sách bài. {status}</p>}
+            {status !== 'loading' && status !== 'ready' && <p className="py-3 text-muted">Chưa tải được hồ sơ bác sĩ. {status}</p>}
             {status === 'ready' && posts.length === 0 && <p className="py-3 text-muted">Chưa có bài viết nào về bác sĩ này.</p>}
             {status === 'ready' && posts.length > 0 && (
               <ol>
@@ -76,6 +121,7 @@ function DoctorDialog({ doctor, onClose, onOpenPost }) {
                 ))}
               </ol>
             )}
+            <p className="mt-4 text-sm text-muted">Điểm và lời kể là trải nghiệm cá nhân của người bệnh, không thay lời khuyên y khoa.</p>
           </>
         )}
       </DialogContent>

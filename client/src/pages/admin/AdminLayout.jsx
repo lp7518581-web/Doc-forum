@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useNavigate, useSearchParams } from 'react-router-dom'
-import { Bell, ExternalLink, FileText, Inbox, LogOut, Users } from 'lucide-react'
+import { Bell, ClipboardCheck, ExternalLink, FileText, Inbox, LogOut, Stethoscope, Users } from 'lucide-react'
 import { useAuth } from '~/context/AuthContext'
 import useInbox from '~/hooks/useInbox'
 import { GoogleMark, LogoMark, Wordmark } from '~/components/Brand'
@@ -55,7 +55,7 @@ function AdminLogin() {
               </>
             ) : (
               <>
-                <p className="text-body">Dùng tài khoản Google đã được cấp quyền quản trị viên để quản lý bài viết, người dùng và yêu cầu liên hệ.</p>
+                <p className="text-body">Dùng tài khoản Google đã được cấp quyền quản trị viên để quản lý bài viết, danh bạ bác sĩ, người dùng và yêu cầu liên hệ.</p>
                 <Button size="lg" onClick={login} disabled={isSigningIn} className="mt-6 w-full whitespace-normal">
                   <GoogleMark />
                   {isSigningIn ? 'Đang mở cửa sổ Google…' : 'Đăng nhập với Google'}
@@ -84,7 +84,7 @@ function Count({ value }) {
   )
 }
 
-/* Khu quản trị: thanh trên riêng (không có Bảng tin / Liên hệ), ba mục quản lý */
+/* Khu quản trị: thanh trên riêng (không có Bảng tin / Liên hệ), các mục quản lý */
 function AdminLayout() {
   const { user, status, logout } = useAuth()
   const inbox = useInbox()
@@ -101,7 +101,9 @@ function AdminLayout() {
   if (!user?.isAdmin) return <AdminLogin />
 
   const nav = [
+    { to: '/admin/duyet-bai', label: 'Duyệt bài', short: 'Duyệt', icon: ClipboardCheck, count: inbox.moderationCount },
     { to: '/admin/bai-viet', label: 'Quản lý bài viết', short: 'Bài viết', icon: FileText },
+    { to: '/admin/danh-ba', label: 'Danh bạ bác sĩ', short: 'Danh bạ', icon: Stethoscope },
     { to: '/admin/nguoi-dung', label: 'Quản lý người dùng', short: 'Người dùng', icon: Users },
     { to: '/admin/yeu-cau', label: 'Quản lý yêu cầu', short: 'Yêu cầu', icon: Inbox, count: inbox.adminNewCount }
   ]
@@ -177,7 +179,7 @@ function AdminLayout() {
           </div>
         </div>
 
-        {/* Ba mục quản lý: dải tab gạch chân đỏ, cuộn ngang được trên điện thoại */}
+        {/* Các mục quản lý: dải tab gạch chân đỏ, cuộn ngang được trên điện thoại */}
         <nav aria-label="Quản trị" className="overflow-x-auto px-3 sm:px-6 lg:px-8">
           <ul className="flex gap-1">
             {nav.map(({ to, label, short, icon: Icon, count }) => (
@@ -210,12 +212,12 @@ function AdminLayout() {
   )
 }
 
-/* /admin: vào mục mặc định; link cũ /admin?ticket= chuyển sang Quản lý yêu cầu */
+/* /admin: vào hàng chờ duyệt bài (việc hằng ngày); link cũ /admin?ticket= chuyển sang Quản lý yêu cầu */
  
 export function AdminIndex() {
   const [params] = useSearchParams()
   const ticket = params.get('ticket')
-  return <Navigate to={ticket ? `/admin/yeu-cau?ticket=${ticket}` : '/admin/bai-viet'} replace />
+  return <Navigate to={ticket ? `/admin/yeu-cau?ticket=${ticket}` : '/admin/duyet-bai'} replace />
 }
 
 export default AdminLayout

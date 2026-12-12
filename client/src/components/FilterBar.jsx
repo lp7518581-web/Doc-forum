@@ -1,21 +1,23 @@
 import { X } from 'lucide-react'
-import { Select, SelectGroup, SelectItem } from '~/components/ui/select'
+import { Select, SelectItem } from '~/components/ui/select'
 import { Button } from '~/components/ui/button'
-import { CITIES, SORTS, SPECIALTIES, WORKPLACES_BY_CITY } from '~/utils/constants'
+import { SORTS, SPECIALTIES } from '~/utils/constants'
+import useFacilities from '~/hooks/useFacilities'
 
-// Dải lọc "hành chính" đầu kệ: lọc tức thì theo khoa, tỉnh, bệnh viện; sắp xếp.
+// Dải lọc "hành chính" đầu kệ: lọc tức thì theo khoa, bệnh viện (đều ở Hà Nội); sắp xếp.
 // Nhãn luôn nổi trên viền và ô chưa lọc vẫn ghi giá trị để trạng thái đọc được ngay.
 // kind = 'discussion': bài thảo luận không có nơi khám và điểm, chỉ lọc theo chủ đề và sắp xếp
 function FilterBar({ filters, kind = 'review', onChange, onReset }) {
   const discussion = kind === 'discussion'
-  const set = (field) => (value) => onChange({ ...filters, [field]: value, ...(field === 'city' && { workplace: '' }) })
-  const active = filters.specialty || filters.city || filters.workplace
-  const cityGroups = filters.city ? [filters.city] : CITIES
-  const known = Object.values(WORKPLACES_BY_CITY).flat()
+  const set = (field) => (value) => onChange({ ...filters, [field]: value })
+  const active = filters.specialty || filters.workplace
+  // Bệnh viện đã xác minh trong danh bạ
+  const facilities = useFacilities()
+  const known = facilities.map((f) => f.name)
 
   return (
     <section aria-label="Lọc bài viết" className="border-2 border-ink bg-panel p-4 sm:p-5">
-      <div className={discussion ? 'grid grid-cols-2 gap-x-3 gap-y-5 pt-1.5' : 'grid grid-cols-2 gap-x-3 gap-y-5 pt-1.5 md:grid-cols-4'}>
+      <div className={discussion ? 'grid grid-cols-2 gap-x-3 gap-y-5 pt-1.5' : 'grid grid-cols-2 gap-x-3 gap-y-5 pt-1.5 md:grid-cols-3'}>
         <Select label={discussion ? 'Chủ đề' : 'Chuyên khoa'} value={filters.specialty} onValueChange={set('specialty')}>
           <SelectItem value="">{discussion ? 'Mọi chủ đề' : 'Tất cả khoa'}</SelectItem>
           {SPECIALTIES.map((s) => (
@@ -26,26 +28,14 @@ function FilterBar({ filters, kind = 'review', onChange, onReset }) {
         </Select>
         {!discussion && (
           <>
-            <Select label="Tỉnh / thành" value={filters.city} onValueChange={set('city')}>
-              <SelectItem value="">Cả nước</SelectItem>
-              {CITIES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </Select>
             <Select label="Bệnh viện" value={filters.workplace} onValueChange={set('workplace')}>
               <SelectItem value="">Mọi nơi khám</SelectItem>
               {/* Giữ giá trị đang lọc kể cả khi không có trong danh mục (lọc từ một bài viết) */}
               {filters.workplace && !known.includes(filters.workplace) && <SelectItem value={filters.workplace}>{filters.workplace}</SelectItem>}
-              {cityGroups.map((city) => (
-                <SelectGroup key={city} label={city}>
-                  {(WORKPLACES_BY_CITY[city] || []).map((w) => (
-                    <SelectItem key={w} value={w}>
-                      {w}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
+              {facilities.map((f) => (
+                <SelectItem key={f._id || f.name} value={f.name}>
+                  {f.name}
+                </SelectItem>
               ))}
             </Select>
           </>

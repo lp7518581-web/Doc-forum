@@ -12,13 +12,16 @@ export const snippet = (text = '', max = 60) => {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean
 }
 
+// Người gửi cho thông báo do hệ thống tự sinh (vd. bài tự tạm ẩn vì nhiều báo cáo): không lộ ai đã báo cáo
+export const SYSTEM_SENDER = { _id: null, name: 'Doc Forum', avatar: '' }
+
 /**
  * Lưu thông báo và đẩy ngay tới người nhận đang online.
  * items: [{ userId, type, message, postId?, link? }] — link: đường dẫn trong app mở khi bấm thông báo; fromUser: { _id, name, avatar }
  * Bỏ qua thông báo gửi cho chính mình và người nhận trùng lặp. Không bao giờ ném lỗi:
  * thông báo hỏng không được làm hỏng thao tác chính (thích, bình luận…).
  */
-export const notify = async (items, fromUser) => {
+export const notify = async (items, fromUser = SYSTEM_SENDER) => {
   try {
     const seen = new Set()
     const docs = []
@@ -26,11 +29,11 @@ export const notify = async (items, fromUser) => {
       if (!item?.userId) continue
       const to = String(item.userId)
       const key = `${to}:${item.type}`
-      if (to === String(fromUser._id) || seen.has(key)) continue
+      if ((fromUser._id && to === String(fromUser._id)) || seen.has(key)) continue
       seen.add(key)
       const doc = {
         userId: toId(to),
-        fromUserId: toId(fromUser._id),
+        ...(fromUser._id ? { fromUserId: toId(fromUser._id) } : {}),
         type: item.type,
         message: item.message,
         isRead: false,

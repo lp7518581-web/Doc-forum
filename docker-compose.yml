@@ -1,0 +1,54 @@
+# Chạy cả Doc Forum bằng một lệnh:  docker compose up -d --build   →  mở http://localhost:8080
+# Hướng dẫn đầy đủ: docs/DOCKER.md
+#
+# Cần có trước khi chạy (không nằm trong git, không nằm trong image):
+#   server/.env                               biến môi trường (chép từ server/.env.example)
+#   server/src/config/serviceAccount.json     key Firebase Admin (đăng nhập Google, tải ảnh)
+name: doc-forum
+
+services:
+  server:
+    build: ./server
+    image: doc-forum-server
+    env_file: ./server/.env
+    environment:
+      # Ghi đè những giá trị trong server/.env chỉ đúng khi chạy trực tiếp trên máy
+      NODE_ENV: production
+      APP_HOST: 0.0.0.0
+      APP_PORT: "8017"
+      TRUST_PROXY: "1"
+      FIREBASE_ADMIN_KEY_PATH: /run/secrets/firebase_admin
+    secrets:
+      - firebase_admin
+    depends_on:
+      mongo:
+        condition: service_started
+        required: false
+    init: true
+    restart: unless-stopped
+
+  web:
+    build: ./client
+    image: doc-forum-web
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  # Tuỳ chọn: MongoDB chạy ngay trong Docker thay cho Atlas (dữ liệu trống, không có Atlas Vector Search
+  # nên RAG tự tính cosine trong ứng dụng). Bật bằng:  docker compose --profile local-db up -d --build
+  # và đặt MONGODB_URI=mongodb://mongo:27017 trong server/.env
+  mongo:
+    image: mongo:8
+    profiles: ["local-db"]
+    volumes:
+      - mongo-data:/data/db
+    restart: unless-stopped
+
+secrets:
+  firebase_admin:
+    file: ./server/src/config/serviceAccount.json
+
+volumes:
+  mongo-data:

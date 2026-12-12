@@ -58,7 +58,8 @@ export const optionalFirebaseToken = async (req, res, next) => {
         _id: userInDb._id.toString(),
         name: userInDb.name,
         email: userInDb.email,
-        avatar: userInDb.avatar
+        avatar: userInDb.avatar,
+        isAdmin: isAdminEmail(userInDb.email)
       }
     }
   } catch {

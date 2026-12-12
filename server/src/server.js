@@ -9,9 +9,13 @@ import { APIs_v1 } from '~/routes/v1/index.js'
 import exitHook from 'async-exit-hook'
 import { initSockets } from '~/sockets/chatsockets'
 import { corsOptions } from '~/config/cors.js'
+import { resumeQueue } from '~/rag/queue'
+import { startPostSync } from '~/rag/postIndex'
 
 const START_server = async () => {
   const app = express()
+  // Sau reverse proxy (nginx trong Docker): lấy IP thật của người dùng từ X-Forwarded-For để giới hạn tần suất theo từng người
+  if (env.TRUST_PROXY) app.set('trust proxy', env.TRUST_PROXY)
   app.use(cors(corsOptions))
   app.use(express.json())
   app.use('/v1', APIs_v1)
@@ -28,7 +32,19 @@ const START_server = async () => {
     const db = GET_DB()
     await db.collection('messages').createIndex({ senderId: 1, receiverId: 1, createdAt: 1 })
     await db.collection('messages').createIndex({ receiverId: 1, read: 1 })
-  } catch (e) { console.error(e) }
+    // hàng chờ duyệt bài + lọc bài công khai
+    await db.collection('posts').createIndex({ status: 1, createdAt: -1 })
+  } catch (e) {
+    console.error(e)
+  }
+
+  // Lớp AI: nhặt lại các bài còn chờ phân tích từ lần chạy trước
+  resumeQueue()
+    .then((n) => n && console.log(`🤖 RAG: tiếp tục phân tích ${n} bài`))
+    .catch((e) => console.error('RAG resume:', e.message))
+
+  // Lớp AI: giữ kho tri thức khớp với bài viết (đăng / sửa / duyệt / ẩn / xoá) để trợ lý dùng dữ liệu mới nhất
+  startPostSync()
 
   server.listen(env.APP_PORT, env.APP_HOST, () => {
     console.log(`🚀 Server chạy tại http://${env.APP_HOST}:${env.APP_PORT}/`)

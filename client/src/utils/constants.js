@@ -11,35 +11,27 @@ export const SPECIALTIES = [
   'Tâm thần'
 ]
 
+// Doc Forum chỉ phục vụ khu vực Hà Nội: mọi bác sĩ, bệnh viện, bài đánh giá đều ở đây
+export const CITY = 'Hà Nội'
+
+// Danh sách bệnh viện dự phòng khi chưa tải được danh bạ từ máy chủ
 export const WORKPLACES_BY_CITY = {
-  'Hà Nội': [
+  [CITY]: [
     'Bệnh viện Bạch Mai',
     'Bệnh viện Hữu nghị Việt Đức',
     'Bệnh viện K',
     'Bệnh viện Phụ sản Trung ương',
     'Bệnh viện Quân y 108',
     'Bệnh viện Đại học Y Hà Nội',
-    'Bệnh viện E Trung ương'
-  ],
-  'TP. Hồ Chí Minh': [
-    'Bệnh viện Chợ Rẫy',
-    'Bệnh viện Nhi Đồng 1',
-    'Bệnh viện Nhi Đồng 2',
-    'Bệnh viện Từ Dũ',
-    'Bệnh viện Nhân dân Gia Định',
-    'Bệnh viện 115'
-  ],
-  'Đà Nẵng': ['Bệnh viện Đà Nẵng', 'Bệnh viện C Đà Nẵng', 'Bệnh viện Phụ sản - Nhi Đà Nẵng'],
-  'Hải Phòng': ['Bệnh viện Hữu nghị Việt Tiệp', 'Bệnh viện Trẻ em Hải Phòng', 'Bệnh viện Phụ sản Hải Phòng'],
-  'Cần Thơ': ['Bệnh viện Đa khoa Trung ương Cần Thơ', 'Bệnh viện Nhi đồng Cần Thơ', 'Bệnh viện Phụ sản Cần Thơ'],
-  'Bình Dương': ['Bệnh viện Đa khoa tỉnh Bình Dương', 'Bệnh viện Quốc tế Becamex', 'Bệnh viện Hoàn Hảo'],
-  'Đồng Nai': ['Bệnh viện Đa khoa Đồng Nai', 'Bệnh viện Nhi Đồng Nai', 'Bệnh viện Thống Nhất Đồng Nai'],
-  'Nghệ An': ['Bệnh viện Hữu nghị Đa khoa Nghệ An', 'Bệnh viện Sản Nhi Nghệ An', 'Bệnh viện 115 Nghệ An'],
-  'Thanh Hóa': ['Bệnh viện Đa khoa tỉnh Thanh Hóa', 'Bệnh viện Nhi Thanh Hóa', 'Bệnh viện Phụ sản Thanh Hóa'],
-  'Thừa Thiên Huế': ['Bệnh viện Trung ương Huế', 'Bệnh viện Trường Đại học Y Dược Huế', 'Bệnh viện Quốc tế Huế']
+    'Bệnh viện E Trung ương',
+    'Bệnh viện Nhi Trung ương',
+    'Bệnh viện Mắt Trung ương',
+    'Bệnh viện Da liễu Trung ương',
+    'Bệnh viện Tai Mũi Họng Trung ương',
+    'Bệnh viện Thanh Nhàn',
+    'Bệnh viện Xanh Pôn'
+  ]
 }
-
-export const CITIES = Object.keys(WORKPLACES_BY_CITY)
 
 export const SORTS = [
   { value: 'newest', label: 'Mới nhất' },
@@ -55,6 +47,10 @@ export const POST_KINDS = [
 ]
 export const kindOf = (post) => (post?.kind === 'discussion' ? 'discussion' : 'review')
 export const isDiscussion = (post) => kindOf(post) === 'discussion'
+
+// Trạng thái duyệt bài (máy chủ: services/moderationService.js). Bài cũ không có status coi như đã đăng.
+export const postStatus = (post) => (['pending', 'rejected', 'hidden'].includes(post?.status) ? post.status : 'published')
+export const isPublicPost = (post) => postStatus(post) === 'published'
 
 export const EMPTY_FILTERS = { specialty: '', city: '', workplace: '', sort: 'newest' }
 

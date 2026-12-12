@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useNavigate } from 'react-router-dom'
 import { io } from 'socket.io-client'
 import { toast } from 'sonner'
-import { contactApi, friendApi, messageApi, notificationApi } from '~/api'
+import { adminApi, contactApi, friendApi, messageApi, notificationApi } from '~/api'
 import { getIdToken } from '~/api/axiosClient'
 import { SOCKET_URL } from '~/config'
 import { useAuth } from '~/context/AuthContext'
@@ -23,6 +23,7 @@ const messagePreview = (msg) => msg.text || (msg.imageUrl ? '[Ảnh]' : '')
  * - khung chat đang mở
  * - liên hệ quản trị viên: số phản hồi chưa đọc (người dùng), số yêu cầu mới (quản trị viên);
  *   `contactsVersion` tăng mỗi khi server báo `contacts:changed` để trang Liên hệ / Quản trị tải lại
+ * - quản trị viên: số bài chờ duyệt (`moderationCount`), `moderationVersion` tăng khi server báo `moderation:changed`
  */
 export function InboxProvider({ children }) {
   const { user, logout } = useAuth()
@@ -38,6 +39,8 @@ export function InboxProvider({ children }) {
   const [contactUnread, setContactUnread] = useState(0)
   const [adminNewCount, setAdminNewCount] = useState(0)
   const [contactsVersion, setContactsVersion] = useState(0)
+  const [moderationCount, setModerationCount] = useState(0)
+  const [moderationVersion, setModerationVersion] = useState(0)
 
   useEffect(() => {
     chatRef.current = chatFriend
@@ -53,6 +56,20 @@ export function InboxProvider({ children }) {
     if (mine.status === 'fulfilled') setContactUnread((mine.value.tickets || []).filter((t) => t.unreadForUser).length)
     if (admin.status === 'fulfilled' && admin.value) setAdminNewCount(admin.value.counts?.new || 0)
   }, [user])
+
+  const refreshModeration = useCallback(async () => {
+    if (!user?.isAdmin) return setModerationCount(0)
+    try {
+      const res = await adminApi.moderationCounts()
+      setModerationCount((res.counts?.pending || 0) + (res.counts?.hidden || 0))
+    } catch {
+      // giữ số cũ
+    }
+  }, [user])
+
+  useEffect(() => {
+    refreshModeration()
+  }, [refreshModeration])
 
   const refresh = useCallback(async () => {
     refreshContacts()
@@ -157,6 +174,11 @@ export function InboxProvider({ children }) {
       refreshContacts()
     }
     socket.on('contacts:changed', onContacts)
+    const onModeration = () => {
+      setModerationVersion((v) => v + 1)
+      refreshModeration()
+    }
+    socket.on('moderation:changed', onModeration)
     // Quản trị viên khoá tài khoản trong lúc đang online: báo và đăng xuất
     const onAccount = ({ banned }) => {
       if (!banned) return
@@ -167,11 +189,12 @@ export function InboxProvider({ children }) {
     return () => {
       socket.off('account:status', onAccount)
       socket.off('contacts:changed', onContacts)
+      socket.off('moderation:changed', onModeration)
       socket.off('notification', onNotification)
       socket.off('receiveMessage', onMessage)
       socket.off('inbox:refresh', refresh)
     }
-  }, [socket, refresh, refreshContacts, openChat, openPost, logout])
+  }, [socket, refresh, refreshContacts, refreshModeration, openChat, openPost, logout])
 
   const run = useCallback(async (id, label, task) => {
     setBusy((prev) => ({ ...prev, [id]: label }))
@@ -233,6 +256,9 @@ export function InboxProvider({ children }) {
       contactUnread,
       adminNewCount,
       contactsVersion,
+      moderationCount,
+      moderationVersion,
+      refreshModeration,
       refreshContacts,
       refresh,
       answerRequest,
@@ -243,7 +269,7 @@ export function InboxProvider({ children }) {
       closeChat,
       markMessagesRead
     }),
-    [socket, notifications, received, unreadMessages, loading, busy, unreadCount, messageCount, chatFriend, contactUnread, adminNewCount, contactsVersion, refreshContacts, refresh, answerRequest, markRead, markAllRead, openPost, openChat, closeChat, markMessagesRead]
+    [socket, notifications, received, unreadMessages, loading, busy, unreadCount, messageCount, chatFriend, contactUnread, adminNewCount, contactsVersion, moderationCount, moderationVersion, refreshModeration, refreshContacts, refresh, answerRequest, markRead, markAllRead, openPost, openChat, closeChat, markMessagesRead]
   )
 
   return (
