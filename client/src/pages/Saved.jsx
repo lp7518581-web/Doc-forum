@@ -7,20 +7,19 @@ import PostList from '~/components/PostList'
 import { EmptyState } from '~/components/doc'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/misc'
-import { POST_KINDS } from '~/utils/constants'
+import { POST_KINDS, forumUrl, kindFromParams, setKindParam } from '~/utils/constants'
 
 // Bài đã lưu của người đang đăng nhập, chia hai mặt: bài đánh giá bác sĩ và bài thảo luận.
-// Mặt đang xem nằm trên URL (?loai=thao-luan) để quay lại đúng chỗ.
+// Mặt đang xem nằm trên URL (?loai=thao-luan | ?loai=danh-gia) để quay lại đúng chỗ.
 function Saved() {
   const { user, status, askLogin } = useAuth()
   const [params, setParams] = useSearchParams()
-  const kind = params.get('loai') === 'thao-luan' ? 'discussion' : 'review'
+  const kind = kindFromParams(params)
   const [counts, setCounts] = useState({})
 
   const setKind = (value) => {
     const p = new URLSearchParams(params)
-    if (value === 'discussion') p.set('loai', 'thao-luan')
-    else p.delete('loai')
+    setKindParam(p, value)
     setParams(p, { replace: true })
   }
 
@@ -63,7 +62,7 @@ function Saved() {
                   onCount={onCount[k.value]}
                   emptyAction={
                     <Button asChild variant="outline">
-                      <Link to={k.value === 'discussion' ? '/forum?loai=thao-luan' : '/forum'} className="no-underline">
+                      <Link to={forumUrl(k.value)} className="no-underline">
                         <Bookmark /> {k.value === 'discussion' ? 'Xem thảo luận' : 'Xem bài đánh giá'}
                       </Link>
                     </Button>

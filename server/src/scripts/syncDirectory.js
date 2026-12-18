@@ -1,9 +1,9 @@
 /* eslint-disable no-console */
 // Đồng bộ danh bạ bác sĩ Hà Nội từ các nguồn công khai, ghi thẳng vào database trong .env.
-//   npm run sync:directory                                  → mọi nguồn
-//   npm run sync:directory -- --source=vinmec               → một nguồn (hellobacsi | tamanh | vinmec)
+//   npm run sync:directory                                  → mọi nguồn (hiện chỉ có hellobacsi)
+//   npm run sync:directory -- --source=hellobacsi           → một nguồn
 //   npm run sync:directory -- --dry-run                     → chỉ in ra sẽ làm gì, không ghi
-//   npm run sync:directory -- --source=tamanh --limit=20    → thử với 20 bác sĩ đầu tiên
+//   npm run sync:directory -- --limit=20                    → thử với 20 bác sĩ đầu tiên
 // Quản trị viên cũng chạy được từ Quản trị → Danh bạ → Nguồn dữ liệu.
 import { CLOSE_DB, CONNECT_DB } from '~/config/mongodb'
 import { SOURCES } from '~/crawlers'
@@ -26,7 +26,9 @@ const LABELS = {
 
 async function main() {
   await CONNECT_DB()
-  console.log(`${dryRun ? '🔎 Chạy thử, không ghi gì.' : '🛠  Đồng bộ danh bạ.'} Nguồn: ${source === 'all' ? SOURCES.map((s) => s.label).join(', ') : source}${limit ? ` (tối đa ${limit} bác sĩ mỗi nguồn)` : ''}\n`)
+  console.log(
+    `${dryRun ? '🔎 Chạy thử, không ghi gì.' : '🛠  Đồng bộ danh bạ.'} Nguồn: ${source === 'all' ? SOURCES.map((s) => s.label).join(', ') : source}${limit ? ` (tối đa ${limit} bác sĩ mỗi nguồn)` : ''}\n`
+  )
   const results = await runSync(source, { dryRun, limit, trigger: 'cli', log: (line) => console.log('   ' + line) })
   for (const r of results) {
     console.log(`\n${r.status === 'done' ? '✅' : '❌'} ${r.source}: ${r.status}${r.error ? ` — ${r.error}` : ''}`)

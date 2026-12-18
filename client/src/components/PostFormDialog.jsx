@@ -69,35 +69,40 @@ function StarInput({ value, onChange, labelledBy }) {
   )
 }
 
+// Thảo luận đứng trước, cùng thứ tự với tab trên bảng tin
 const KIND_OPTIONS = [
-  { value: 'review', icon: Hospital, title: 'Đánh giá bác sĩ', text: 'Kể một lần đi khám: bác sĩ nào, ở đâu, chấm mấy sao.' },
-  { value: 'discussion', icon: MessagesSquare, title: 'Thảo luận, chia sẻ', text: 'Hỏi cộng đồng hoặc chia sẻ kinh nghiệm. Không chấm sao, mọi người bình luận.' }
+  { value: 'discussion', icon: MessagesSquare, title: 'Thảo luận, chia sẻ', text: 'Hỏi cộng đồng hoặc chia sẻ kinh nghiệm. Không chấm sao, mọi người bình luận.' },
+  { value: 'review', icon: Hospital, title: 'Đánh giá bác sĩ', text: 'Kể một lần đi khám: bác sĩ nào, ở đâu, chấm mấy sao.' }
 ]
 
-// Chọn loại bài khi đăng mới (sửa bài thì loại bài giữ nguyên)
-function KindPicker({ value, onChange }) {
+// Chọn loại bài khi đăng mới (sửa bài thì loại bài giữ nguyên).
+// reviewLocked: tài khoản bác sĩ không viết bài đánh giá (tránh xung đột lợi ích)
+function KindPicker({ value, onChange, reviewLocked = false }) {
   return (
     <fieldset>
       <legend className="hand mb-1.5 text-[1.0625rem] text-ink">Bạn muốn đăng gì?</legend>
       <div role="radiogroup" className="grid gap-2.5 sm:grid-cols-2">
         {KIND_OPTIONS.map(({ value: v, icon: Icon, title, text }) => {
           const active = value === v
+          const locked = reviewLocked && v === 'review'
           return (
             <button
               key={v}
               type="button"
               role="radio"
               aria-checked={active}
+              disabled={locked}
               onClick={() => onChange(v)}
               className={cn(
                 'flex items-start gap-3 border-2 px-3.5 py-3 text-left transition-colors',
-                active ? 'border-ink bg-ink-wash outline outline-1 outline-offset-[-6px] outline-ink' : 'border-rule-strong bg-white hover:border-ink'
+                active ? 'border-ink bg-ink-wash outline outline-1 outline-offset-[-6px] outline-ink' : 'border-rule-strong bg-white hover:border-ink',
+                locked && 'cursor-not-allowed border-dashed bg-paper hover:border-rule-strong'
               )}
             >
               <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-ink" strokeWidth={1.75} />
               <span>
                 <span className="hand block text-[1.125rem] leading-tight text-ink">{title}</span>
-                <span className="mt-0.5 block text-sm text-body">{text}</span>
+                <span className="mt-0.5 block text-sm text-body">{locked ? 'Tài khoản bác sĩ không viết bài đánh giá. Bạn vẫn mở thảo luận và bình luận được.' : text}</span>
               </span>
             </button>
           )
@@ -118,7 +123,10 @@ function PostFormDialog({ open, onClose, post, kind: initialKind = 'review' }) {
   const { user } = useAuth()
   const ids = { rating: useId() }
   const editing = Boolean(post)
-  const [form, setForm] = useState(() => fromPost(post, initialKind))
+  // Tài khoản bác sĩ đăng mới luôn là bài thảo luận
+  const reviewLocked = user?.role === 'doctor' && !post
+  const startKind = reviewLocked ? 'discussion' : initialKind
+  const [form, setForm] = useState(() => fromPost(post, startKind))
   const [imageFile, setImageFile] = useState(null)
   const [preview, setPreview] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -126,12 +134,12 @@ function PostFormDialog({ open, onClose, post, kind: initialKind = 'review' }) {
 
   useEffect(() => {
     if (open) {
-      setForm(fromPost(post, initialKind))
+      setForm(fromPost(post, startKind))
       setImageFile(null)
       setPreview(false)
       setTouched(false)
     }
-  }, [open, post, initialKind])
+  }, [open, post, startKind])
 
   const set = (field) => (value) => setForm((prev) => ({ ...prev, [field]: value }))
   const discussion = form.kind === 'discussion'
@@ -216,7 +224,7 @@ function PostFormDialog({ open, onClose, post, kind: initialKind = 'review' }) {
             </div>
           ) : (
             <div className="grid gap-5">
-              {!editing && <KindPicker value={form.kind} onChange={set('kind')} />}
+              {!editing && <KindPicker value={form.kind} onChange={set('kind')} reviewLocked={reviewLocked} />}
 
               {discussion ? (
                 <div className="sm:max-w-[calc(50%-0.5rem)]">

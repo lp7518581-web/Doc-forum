@@ -22,9 +22,14 @@ Ai cũng đọc được bài viết, tìm bác sĩ theo chuyên khoa và xem b�
 - Thông báo tức thì khi có người thích, bình luận, trả lời, gửi lời mời kết bạn hoặc nhắn tin.
 - Liên hệ quản trị viên: góp ý, báo cáo bài viết sai hoặc vi phạm, báo lỗi; theo dõi trạng thái và trả lời qua lại.
 
+**Bác sĩ (tài khoản tự tạo cho mỗi bác sĩ trong danh bạ, đăng nhập qua "Bạn là bác sĩ?")**
+- Nhận thông báo ngay khi có bài đánh giá mới về mình được đăng.
+- Tự cập nhật ảnh hồ sơ; ảnh này hiện trên mọi bài đánh giá về bác sĩ đó.
+- Đọc, mở thảo luận, bình luận như thành viên; tên có nhãn "Bác sĩ" (trên bài về chính mình: "Bác sĩ được đánh giá"). Không viết bài đánh giá. Xem [Tài khoản bác sĩ](#tài-khoản-bác-sĩ).
+
 **Quản trị viên**
 - Khu quản trị riêng tại `/admin`, chỉ mở cho các email được cấp quyền.
-- Duyệt bài: hàng chờ bài có dấu hiệu rủi ro và bài tự tạm ẩn vì bị báo cáo; duyệt, từ chối kèm lý do, duyệt hàng loạt. Mỗi bài có gợi ý của AI (RAG, chạy miễn phí bằng Gemini hoặc Ollama) kèm căn cứ.
+- Duyệt bài: hàng chờ bài có dấu hiệu rủi ro và bài tự tạm ẩn vì bị báo cáo; duyệt, từ chối kèm lý do, duyệt hàng loạt.
 - Quản lý bài viết: tìm kiếm, lọc bài bị báo cáo, gỡ bài kèm lý do (người viết được báo).
 - Quản lý người dùng: tìm kiếm, khoá / mở khoá tài khoản. Tài khoản bị khoá bị đăng xuất ngay và không dùng được các chức năng cần đăng nhập.
 - Quản lý yêu cầu: nhận xử lý, trả lời, đánh dấu đã xong các yêu cầu liên hệ.
@@ -113,9 +118,9 @@ Bài bị từ `REPORT_HIDE_THRESHOLD` báo cáo đang mở trở lên tự **t�
 
 ### AI hỗ trợ duyệt và trợ lý (RAG, miễn phí với Gemini hoặc Ollama)
 
-Bài bị giữ lại được phân tích nền: máy chủ truy xuất các mục quy tắc cộng đồng và các quyết định duyệt trước đây liên quan nhất (hybrid search: embedding + Atlas Vector Search kết hợp BM25 theo từ khoá, rồi re-rank bằng model nhỏ), kèm hồ sơ bác sĩ, thống kê người viết và cờ của hệ thống luật, rồi gửi cho model ngôn ngữ. Quản trị viên thấy khung **Gợi ý của AI** trên từng bài: nên duyệt hay từ chối, đoạn nào có vấn đề, căn cứ quy tắc / án lệ nào; hộp Từ chối điền sẵn lý do và lời nhắn. AI không tự từ chối bài; mỗi quyết định của quản trị viên trở thành án lệ cho lần sau. Số điện thoại, email, số giấy tờ được che trước khi gửi đi.
+Bài bị giữ lại được phân tích nền: máy chủ truy xuất các mục quy tắc cộng đồng và các quyết định duyệt trước đây liên quan nhất (hybrid search: embedding + Atlas Vector Search kết hợp BM25 theo từ khoá, rồi re-rank bằng model nhỏ), kèm hồ sơ bác sĩ, thống kê người viết và cờ của hệ thống luật, rồi gửi cho model ngôn ngữ. Kết quả chỉ dùng ở phía máy chủ, trang Duyệt bài không hiển thị gợi ý của AI. Với `LLM_REVIEW=all`, bài đã đăng mà AI đánh giá rủi ro cao được đưa lại vào hàng chờ với nhãn "Nội dung cần xem lại". AI không tự từ chối bài. Số điện thoại, email, số giấy tờ được che trước khi gửi đi.
 
-Trang **Trợ lý** dùng chung lớp này: trả lời cách dùng trang, bác sĩ trong danh bạ (điểm, số lượt chấm, đã xác minh chưa, trải nghiệm công khai) và vì sao bài của chính người hỏi chưa hiện; câu cấp cứu / hỏi thuốc vẫn trả lời bằng luật cố định, AI lỗi thì quay về bộ câu hỏi thường gặp.
+Trang **Trợ lý** dùng chung lớp này: trả lời cách dùng trang (cả tài khoản bác sĩ), bác sĩ trong danh bạ (điểm, số lượt chấm, đã xác minh chưa, trải nghiệm công khai), các bài đánh giá / thảo luận đã đăng (bài mới nhất, số bài, phản hồi của bác sĩ) và vì sao bài của chính người hỏi chưa hiện; câu cấp cứu / hỏi thuốc vẫn trả lời bằng luật cố định, AI lỗi thì quay về bộ câu hỏi thường gặp. Bài viết tự vào kho tri thức vài giây sau khi đổi; trang **Quản trị → Kho tri thức** cho xem kho và có nút cập nhật ngay.
 
 Chọn nhà cung cấp bằng `LLM_PROVIDER`: `gemini` (key miễn phí ở Google AI Studio, không bật thanh toán thì không mất phí), `ollama` (chạy model trên máy, không cần key, dữ liệu không rời máy) hoặc `openai` (trả phí).
 
@@ -134,25 +139,39 @@ Cấu hình truy xuất được chọn bằng benchmark trên dữ liệu của
 
 ### Danh bạ bác sĩ Hà Nội
 
-Mỗi bài đánh giá gắn với một bác sĩ trong danh bạ. Danh bạ được **đồng bộ từ trang công khai** của các bệnh viện và Hello Bacsi, ghi thẳng vào MongoDB:
+Mỗi bài đánh giá gắn với một bác sĩ trong danh bạ. Danh bạ được **đồng bộ từ danh bạ công khai của Hello Bacsi** (`hellobacsi.com/care/ha-noi/bac-si`), ghi thẳng vào MongoDB.
 
-| Nguồn | Lấy gì |
-| --- | --- |
-| Bệnh viện Đa khoa Tâm Anh (`tamanhhospital.vn/chuyen-gia`) | Chuyên gia - bác sĩ ở Bệnh viện Tâm Anh Hà Nội và Phòng khám Tâm Anh Cầu Giấy |
-| Vinmec (`vinmec.com/vie/chuyen-gia-y-te`) | Bác sĩ ở Times City, Smart City, Ocean Park, Royal City |
-| Hello Bacsi (`hellobacsi.com/care/ha-noi/bac-si`) | Bác sĩ khu vực Hà Nội trên danh bạ của Hello Bacsi |
+Mỗi hồ sơ lưu họ tên, học hàm, chuyên khoa, nơi làm việc, đường dẫn về hồ sơ gốc và **đường dẫn ảnh** của bác sĩ. Ảnh vẫn nằm trên máy chủ ảnh của Hello Bacsi, diễn đàn không tải ảnh về. Không lưu tiểu sử, giá khám. Chuyên khoa lưu hai dạng: một trong các khoa của diễn đàn (để lọc bài) và tên khoa đúng như Hello Bacsi ghi (để hiển thị, vd. "Ung thư - Ung bướu"). Đồng bộ lại nhiều lần không tạo bản trùng, không xoá bác sĩ; hồ sơ quản trị viên đã sửa tay không bị ghi đè.
 
-Chỉ lưu dữ kiện: họ tên, học hàm, chuyên khoa, nơi làm việc và đường dẫn về hồ sơ gốc (không lưu ảnh, tiểu sử, giá khám). Bác sĩ có trên trang chính thức của bệnh viện được tính là **đã xác minh**. Một bác sĩ có mặt ở nhiều nguồn được gộp thành một hồ sơ và ghi đủ các nguồn. Đồng bộ lại nhiều lần không tạo bản trùng, không xoá bác sĩ; hồ sơ quản trị viên đã sửa tay không bị ghi đè.
+Trước đây danh bạ còn lấy từ trang của Bệnh viện Tâm Anh và Vinmec. `npm run prune:sources` xoá hẳn những bác sĩ đó. Bài đã viết về họ vẫn giữ nguyên tên bác sĩ và nơi khám, chỉ không còn liên kết tới hồ sơ.
 
 Quản trị viên chạy đồng bộ ở **Quản trị → Danh bạ → Nguồn dữ liệu**, hoặc bằng lệnh:
 
 ```bash
 cd server
-npm run sync:directory                                 # mọi nguồn
-npm run sync:directory -- --source=vinmec --dry-run    # một nguồn, chỉ xem sẽ làm gì
+npm run sync:directory                    # đồng bộ từ Hello Bacsi (kèm ảnh)
+npm run sync:directory -- --dry-run       # chỉ xem sẽ làm gì
+npm run prune:sources -- --dry-run        # xem sẽ xoá những bác sĩ nào của nguồn đã gỡ
+npm run prune:sources                     # xoá thật
 ```
 
-Thêm nguồn mới: viết một adapter trong `server/src/crawlers/sources/` (trả về họ tên, học hàm, chuyên khoa, cơ sở, đường dẫn hồ sơ) rồi khai báo ở `server/src/crawlers/index.js`.
+Thêm nguồn mới: viết một adapter trong `server/src/crawlers/sources/` (trả về họ tên, học hàm, chuyên khoa, cơ sở, đường dẫn hồ sơ, ảnh) rồi khai báo ở `server/src/crawlers/index.js`.
+
+### Tài khoản bác sĩ
+
+Mỗi bác sĩ đã xác minh trong danh bạ có sẵn một tài khoản riêng, do hệ thống tự tạo. Không cần xin hay duyệt.
+
+- **Khi nào tạo:** lúc máy chủ khởi động, sau mỗi lần đồng bộ danh bạ, và khi quản trị viên thêm, xác minh hoặc gộp bác sĩ. Bác sĩ nào chưa có tài khoản thì được tạo thêm, chạy lại nhiều lần cũng không tạo trùng.
+- **Tên đăng nhập:** `bs.` + họ tên bỏ dấu, ví dụ `bs.nguyenvanan`. Trùng tên thì thêm số: `bs.nguyenvanan2`.
+- **Mật khẩu tạm:** dạng `xxxx-xxxx-xxxx`. Quản trị viên xem ở **Quản trị → Danh bạ → Tài khoản bác sĩ** để trao cho bác sĩ. Trang này có tìm kiếm, nút chép, tải danh sách CSV và nút **Cấp lại mật khẩu** khi bác sĩ quên.
+- **Đăng nhập:** hộp đăng nhập → **Bạn là bác sĩ?** → tên đăng nhập và mật khẩu. Máy chủ kiểm tra mật khẩu (băm scrypt, giới hạn số lần nhập sai) rồi cấp Firebase custom token. Vì vậy quyền, thông báo và socket chạy như tài khoản Google.
+- **Đổi mật khẩu:** bác sĩ được nhắc đổi mật khẩu tạm ở `/bac-si`. Đổi xong thì mật khẩu tạm bị xoá và quản trị viên không còn thấy.
+
+Trang `/bac-si` là trang của bác sĩ: đổi ảnh, đổi mật khẩu, xem điểm và các bài đánh giá về mình. Bác sĩ được báo mỗi khi có bài đánh giá mới về mình. Bác sĩ không viết bài đánh giá để tránh xung đột lợi ích; bài sai sự thật thì báo cáo như mọi người.
+
+Ảnh bác sĩ tự tải lên lưu ở `ownPhotoUrl` và hiện thay ảnh Hello Bacsi trên mọi bài đánh giá về họ. Chỉ nhận ảnh trên kho ảnh Cloudinary của diễn đàn. Đồng bộ danh bạ không ghi đè ảnh này. Quản trị viên gỡ được ảnh không phù hợp.
+
+Xoá hồ sơ hoặc gộp vào hồ sơ đã có tài khoản thì tài khoản của hồ sơ đó bị gỡ và không đăng nhập được nữa. Tên trên các bình luận cũ vẫn giữ.
 
 ### Trên điện thoại
 
@@ -211,6 +230,8 @@ docker compose up -d --build   # mở http://localhost:8080
 
 Hướng dẫn đầy đủ (Atlas, Firebase, MongoDB chạy trong Docker, chép image sang máy khác): [docs/DOCKER.md](docs/DOCKER.md).
 
+Triển khai thật: lên **Railway** (client + server, HTTPS sẵn) theo [docs/RAILWAY.md](docs/RAILWAY.md), hoặc lên VPS bằng Docker + Caddy theo [docs/DOCKER.md](docs/DOCKER.md) mục 6.
+
 ## Chạy ở máy cá nhân
 
 ### Cần chuẩn bị
@@ -242,6 +263,8 @@ Các biến trong `server/.env`:
 | `LLM_PROVIDER`, `GEMINI_API_KEY`, `OLLAMA_HOST`, `OPENAI_API_KEY`, `LLM_MODEL`, `LLM_REVIEW`, `RAG_*` | Tuỳ chọn. Lớp AI hỗ trợ duyệt, xem [docs/RAG.md](docs/RAG.md). Chưa cấu hình nhà cung cấp thì lớp này tắt |
 | `FIREBASE_ADMIN_KEY_PATH` | Tuỳ chọn. Đường dẫn file service account, mặc định `src/config/serviceAccount.json` |
 | `TRUST_PROXY` | Tuỳ chọn. Số lớp proxy đứng trước server (Docker đặt sẵn `1`). Để trống khi chạy trực tiếp |
+| `FIREBASE_SERVICE_ACCOUNT` | Tuỳ chọn. Key Firebase Admin dạng JSON hoặc base64, thay cho file `serviceAccount.json` (Railway, Render) |
+| `PORT` | Tuỳ chọn. Nền tảng cấp cổng (Railway, Render): ưu tiên hơn `APP_PORT` |
 
 > File service account là khoá bí mật: không đưa lên Git.
 
@@ -253,6 +276,15 @@ npm install
 cp .env.example .env      # VITE_SERVER_URL=http://localhost:8017
 npm run dev               # mở http://localhost:5173
 ```
+
+Chạy bản production (đã build, nhanh hơn, giống khi triển khai):
+
+```bash
+cd server && npm run production    # build rồi chạy, http://localhost:8017
+cd client && npm run production    # build rồi mở http://localhost:4173
+```
+
+Client không có máy chủ riêng: `npm run production` build ra `client/dist` rồi dùng `vite preview` để phục vụ. Muốn chạy lại bản đã build mà không build lại thì dùng `npm start`. Sửa code thì phải chạy lại `npm run production` mới thấy thay đổi.
 
 Cấu hình Firebase phía trình duyệt nằm trong `client/src/firebase.js`. Thông tin Cloudinary để tải ảnh nằm trong `client/src/utils/uploadImage.js`.
 

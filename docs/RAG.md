@@ -57,7 +57,7 @@ Quản trị viên Duyệt / Từ chối  ──►  quyết định đó thành
 
 | Loại | Lấy từ đâu | Khi nào cập nhật |
 | --- | --- | --- |
-| Quy tắc (`rule`) | `server/src/rag/knowledge/guidelines.md`, parse bằng `marked` (lexer Markdown): mỗi mục `## [QT-xx]` là một mục, chia đoạn theo `RAG_CHUNKING` | Chạy `npm run rag:index` (hoặc nút "Cập nhật kho tri thức") sau khi sửa file |
+| Quy tắc (`rule`) | `server/src/rag/knowledge/guidelines.md`, parse bằng `marked` (lexer Markdown): mỗi mục `## [QT-xx]` là một mục, chia đoạn theo `RAG_CHUNKING` | Chạy `npm run rag:index` (hoặc nút **Nạp lại toàn bộ** ở Quản trị → Kho tri thức) sau khi sửa file |
 | Án lệ (`precedent`) | Mỗi lần quản trị viên duyệt / từ chối một bài bị giữ | Tự động; `npm run rag:index` nạp lại các quyết định cũ |
 
 ## 2. Lấy quyền dùng model (chọn một cách)
@@ -221,15 +221,25 @@ AI lỗi / hết hạn mức / quá 30 giây → tự trả lời theo bộ câu
 
 | Dữ liệu | Trợ lý lấy thế nào | Khi dữ liệu đổi |
 | --- | --- | --- |
-| Điểm, số lượt chấm, trạng thái xác minh của bác sĩ | Đọc MongoDB lúc hỏi | Có ngay |
+| Điểm, số lượt chấm, trạng thái xác minh, khoa theo Hello Bacsi (`specialtyLabels`), có tài khoản bác sĩ hay chưa, số bài bác sĩ đã phản hồi | Đọc MongoDB lúc hỏi | Có ngay |
 | Bảng xếp hạng (lượt thích, điểm, số bài của người kể; tên hiển thị) | Đọc MongoDB lúc hỏi (cùng truy vấn với cột phải Bảng tin) | Có ngay |
 | Bài của chính người hỏi | Đọc MongoDB lúc hỏi | Có ngay |
 | Bài viết công khai (trải nghiệm cộng đồng) | Kho vector `rag_chunks`, `kind = post` | Đăng / sửa / duyệt / từ chối / tạm ẩn / xoá bài, đổi tên hay gộp bác sĩ → kho tự cập nhật sau khoảng 2 giây (`src/rag/postIndex.js`). Ngoài ra máy chủ đối chiếu toàn bộ lúc khởi động và mỗi `RAG_POST_SYNC_MINUTES` phút (mặc định 30) để bắt thay đổi đi đường khác. Chỉ bài có nội dung đổi mới tính lại embedding |
-| Hướng dẫn, quy tắc | Kho vector | Sửa file rồi `npm run rag:index` / nút **Cập nhật kho tri thức** |
+| Hướng dẫn, quy tắc | Kho vector | Sửa file rồi `npm run rag:index` / nút **Nạp lại toàn bộ** ở Quản trị → Kho tri thức |
+| Số bài công khai, bài mới đăng (hỏi "mới nhất", "gần đây", "bao nhiêu bài") | Đọc MongoDB lúc hỏi (`recentPostsContext` trong `src/rag/assistant.js`), lọc theo bác sĩ / bệnh viện / khoa nếu câu hỏi nhắc tới | Có ngay |
+
+Mỗi bài trong kho kèm tối đa 3 **phản hồi của tài khoản bác sĩ** (mới nhất trước, đã che thông tin cá nhân, ghi rõ là chính bác sĩ được đánh giá hay một bác sĩ khác). Bác sĩ bình luận hoặc trả lời → kho tự cập nhật bài đó. Bình luận của người thường không đưa vào kho.
+
+**Trang Quản trị → Kho tri thức** (`/admin/tri-thuc`, API `GET /v1/admin/knowledge`, `POST /v1/admin/knowledge/sync { scope }`): số đoạn trong kho so với dữ liệu gốc (cảnh báo khi lệch), lần đồng bộ tự động gần nhất, các bài vừa vào kho, và hai nút:
+
+- **Đồng bộ bài viết** (`scope: 'posts'`): đối chiếu mọi bài công khai với kho ngay, chỉ bài mới / sửa mới tính lại embedding.
+- **Nạp lại toàn bộ** (`scope: 'all'`): quy tắc, mục hướng dẫn, án lệ, rồi bài viết.
+
+Việc cập nhật chạy nền trong máy chủ (`src/rag/knowledgeJob.js`), trang hỏi lại trạng thái mỗi 3 giây; mỗi lúc chỉ một lần chạy (bấm lần nữa → 409). Bình thường không cần bấm vì bài viết đã tự đồng bộ.
 
 Bài trong kho chỉ gồm bài **đang công khai**, đã che số điện thoại / email / số giấy tờ và **không ghi tên người viết**; bài chờ duyệt, bị từ chối, tạm ẩn bị gỡ ngay. Tắt phần bài viết bằng `RAG_INDEX_POSTS='off'`. Trang Quản trị → Duyệt bài (`GET /v1/admin/moderation/ai`, trường `posts`) cho biết lần đồng bộ gần nhất và lỗi nếu có.
 
-- Mục hướng dẫn được lập chỉ mục tự động ở câu hỏi đầu tiên sau khi bật máy chủ, và bằng `npm run rag:index` / nút **Cập nhật kho tri thức**. Sửa nội dung trong `siteGuide.js` rồi chạy lại lệnh đó.
+- Mục hướng dẫn được lập chỉ mục tự động ở câu hỏi đầu tiên sau khi bật máy chủ, và bằng `npm run rag:index` / nút **Nạp lại toàn bộ** ở Quản trị → Kho tri thức. Sửa nội dung trong `siteGuide.js` rồi chạy lại lệnh đó.
 - Mỗi câu hỏi tốn 1 lần embedding + 1 lần re-rank (model nhỏ) + 1 lần gọi model (Gemini miễn phí: không mất phí, chỉ tính vào hạn mức). Mỗi IP hỏi tối đa 30 câu / 10 phút.
 - `ASSISTANT_TIMEOUT_MS`: thời gian chờ tối đa (mặc định 30 giây, Ollama 3 phút).
 
@@ -262,7 +272,7 @@ Bài trong kho chỉ gồm bài **đang công khai**, đã che số điện tho�
 ## 7. Sửa quy tắc, thêm tri thức
 
 - Sửa / thêm mục trong `server/src/rag/knowledge/guidelines.md`, đặt tiêu đề dạng `## [QT-13] Tên mục`. Giữ nguyên mã của mục cũ.
-- Chạy `npm run rag:index -- --rules` hoặc bấm **Cập nhật kho tri thức** trên trang Duyệt bài.
+- Chạy `npm run rag:index -- --rules` hoặc bấm nút **Nạp lại toàn bộ** ở Quản trị → Kho tri thức.
 - Mục `QT-12` (cách đưa ra khuyến nghị) luôn được đưa vào ngữ cảnh, không cần truy xuất.
 
 ## 8. Xử lý sự cố
@@ -270,7 +280,7 @@ Bài trong kho chỉ gồm bài **đang công khai**, đã che số điện tho�
 | Hiện tượng | Cách xử lý |
 | --- | --- |
 | Trang duyệt ghi "AI hỗ trợ duyệt đang tắt" | Chưa có `GEMINI_API_KEY`, chưa đặt `LLM_PROVIDER='ollama'` (hoặc chưa có `OPENAI_API_KEY`), hoặc `LLM_REVIEW='off'`. Sửa `.env` rồi khởi động lại máy chủ |
-| "Kho tri thức còn trống" | Chạy `npm run rag:index` hoặc bấm "Cập nhật kho tri thức" |
+| "Kho tri thức còn trống" | Chạy `npm run rag:index` hoặc bấm nút **Nạp lại toàn bộ** ở Quản trị → Kho tri thức |
 | Gợi ý báo lỗi `400` / `401` / `403` | Key sai hoặc đã bị xoá. Gemini: tạo lại key trong AI Studio |
 | Log `… đang quá tải (503), chuyển sang …` | Google báo model đang quá tải ("high demand"), thường hết sau ít phút. Lời gọi chuyển ngay sang model dự phòng, model quá tải bị bỏ qua 30 giây rồi thử lại |
 | Log `RAG rerank lỗi, giữ thứ tự cũ: 503 …` | Cả model re-rank lẫn model dự phòng (`LLM_RERANK_FALLBACK_MODELS`) đều quá tải: câu trả lời vẫn có, chỉ dùng thứ tự hybrid chưa re-rank (Hit@1 85% thay vì 96%) |

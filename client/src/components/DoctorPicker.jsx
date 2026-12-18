@@ -1,38 +1,74 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Hospital, Search, UserPlus } from 'lucide-react'
+import { Hospital, Search, Stethoscope, UserCheck, UserPlus } from 'lucide-react'
 import { doctorApi } from '~/api'
 import { VerifiedMark } from '~/components/doc'
 import { Button } from '~/components/ui/button'
+import { Avatar } from '~/components/ui/misc'
 import { FieldHint, Input, Label } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
 import useFacilities from '~/hooks/useFacilities'
 import { newDoctorDraft } from '~/utils/doctorSelection'
-import { cn } from '~/lib/utils'
+import { cn, doctorPhotoClass } from '~/lib/utils'
 
 const OTHER = '__other__'
 
-// Một dòng bác sĩ: tên + dấu xác minh, nơi làm việc, chuyên khoa
-function DoctorLine({ doctor }) {
+// Chuyên khoa để hiển thị: tên khoa đúng như Hello Bacsi ghi, không có thì khoa của diễn đàn
+const specialtyOf = (d) => (d.specialtyLabels?.length ? d.specialtyLabels.join(', ') : d.specialty || '')
+
+// Một bác sĩ: ảnh, tên + dấu xác minh, nơi làm việc, chuyên khoa. large = thẻ bác sĩ đã chọn
+export function DoctorLine({ doctor, large = false }) {
+  const specialty = specialtyOf(doctor)
   return (
-    <>
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <strong className="font-bold text-ink">BS. {doctor.doctor}</strong>
-        {doctor.title && <span className="text-sm text-muted">{doctor.title}</span>}
-        <VerifiedMark verified={doctor.verification === 'verified'} />
-      </span>
-      <span className="mt-0.5 flex items-start gap-1.5 text-[0.9375rem] text-body">
-        <Hospital aria-hidden className="mt-[3px] size-4 shrink-0 text-ink" />
-        <span>
-          {doctor.workplace || 'Chưa rõ nơi làm việc'}
-          {doctor.specialty && <span className="text-muted">{`\u00a0· Khoa ${doctor.specialty}`}</span>}
+    <span className="flex items-start gap-3">
+      {/* Chưa có ảnh thì hiện chữ cái đầu */}
+      <Avatar src={doctor.photoUrl} name={doctor.doctor} className={cn(doctorPhotoClass(doctor), large ? 'size-[72px]' : 'size-14')} />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <strong className="font-bold text-ink">BS. {doctor.doctor}</strong>
+          {doctor.title && <span className="text-sm text-muted">{doctor.title}</span>}
+          <VerifiedMark verified={doctor.verification === 'verified'} />
         </span>
+        <span className="mt-1 flex items-start gap-1.5 text-[0.9375rem] text-body">
+          <Hospital aria-hidden className="mt-[3px] size-4 shrink-0 text-ink" />
+          <span>{doctor.workplace || 'Chưa rõ nơi làm việc'}</span>
+        </span>
+        <span className="mt-0.5 flex items-start gap-1.5 text-[0.9375rem] text-muted">
+          <Stethoscope aria-hidden className="mt-[3px] size-4 shrink-0 text-ink" />
+          <span>{specialty || 'Chưa rõ chuyên khoa'}</span>
+        </span>
+        {doctor.hasAccount && (
+          <span className="mt-0.5 flex items-start gap-1.5 text-sm text-ink-faded">
+            <UserCheck aria-hidden className="mt-[2px] size-4 shrink-0" />
+            <span>Bác sĩ đã có tài khoản trên Doc Forum</span>
+          </span>
+        )}
       </span>
-    </>
+    </span>
   )
 }
 
-// Tìm bác sĩ trong danh bạ Hà Nội: ô gõ (combobox), kết quả hiện ngay bên dưới
-function DoctorSearch({ onPick, onPropose, initialQuery = '', error }) {
+// Bài cũ chỉ lưu tên + nơi làm việc của bác sĩ: tải hồ sơ đầy đủ (ảnh, chuyên khoa) để hiển thị
+function useDoctorDetails(doctor) {
+  const [full, setFull] = useState(null)
+  const id = doctor?._id
+  const needs = Boolean(id) && doctor.photoUrl === undefined
+  useEffect(() => {
+    if (!needs) return
+    let alive = true
+    doctorApi
+      .profile(id)
+      .then((res) => alive && res?.doctor && setFull(res.doctor))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [id, needs])
+  return doctor && full?._id === id ? { ...doctor, ...full } : doctor
+}
+
+// Tìm bác sĩ trong danh bạ Hà Nội: ô gõ (combobox), kết quả hiện ngay bên dưới.
+// Không truyền onPropose thì không có nút "Thêm bác sĩ mới"
+export function DoctorSearch({ onPick, onPropose, initialQuery = '', error, hint }) {
   const ids = { list: useId(), hint: useId() }
   const invalid = Boolean(error)
   const [q, setQ] = useState(initialQuery)
@@ -106,12 +142,12 @@ function DoctorSearch({ onPick, onPropose, initialQuery = '', error }) {
       </label>
       {/* Lỗi hiện ngay dưới ô tìm, thay cho dòng gợi ý */}
       <FieldHint id={ids.hint} error={invalid}>
-        {error || 'Gõ không dấu cũng được, VD: an bach mai. Dùng mũi tên lên xuống và Enter để chọn.'}
+        {error || hint || 'Gõ không dấu cũng được, VD: an bach mai. Dùng mũi tên lên xuống và Enter để chọn.'}
       </FieldHint>
 
       {searching && (
         <div className="mt-2 border-2 border-ink bg-white">
-          <ul id={ids.list} role="listbox" aria-label="Bác sĩ tìm thấy" className="max-h-64 overflow-y-auto">
+          <ul id={ids.list} role="listbox" aria-label="Bác sĩ tìm thấy" className="max-h-80 overflow-y-auto">
             {list.map((d, i) => (
               <li
                 key={d._id}
@@ -130,15 +166,18 @@ function DoctorSearch({ onPick, onPropose, initialQuery = '', error }) {
           {status === 'loading' && !list.length && <p className="px-3 py-3 text-muted">Đang tìm…</p>}
           {status === 'ready' && !list.length && <p className="px-3 py-3 text-muted">Chưa có bác sĩ nào khớp{q.trim() ? ` “${q.trim()}”` : ''} trong danh bạ Hà Nội.</p>}
           {status !== 'loading' && status !== 'ready' && status !== 'idle' && <p className="px-3 py-3 text-mark">Chưa tìm được: {status}</p>}
+          {list.length > 0 && <p className="border-t border-rule px-3 py-1.5 text-sm text-muted">Ảnh, chuyên khoa và nơi làm việc theo danh bạ Hello Bacsi.</p>}
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-[0.9375rem] text-muted">Không có trong danh bạ?</span>
-        <Button type="button" variant="outline" size="sm" onClick={() => onPropose(q.trim())}>
-          <UserPlus /> Thêm bác sĩ mới
-        </Button>
-      </div>
+      {onPropose && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-[0.9375rem] text-muted">Không có trong danh bạ?</span>
+          <Button type="button" variant="outline" size="sm" onClick={() => onPropose(q.trim())}>
+            <UserPlus /> Thêm bác sĩ mới
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
@@ -226,6 +265,7 @@ function NewDoctorForm({ value, onChange, onBack, showErrors }) {
  */
 function DoctorPicker({ value, onChange, error }) {
   const ids = { label: useId(), error: useId() }
+  const chosen = useDoctorDetails(value?.mode === 'existing' ? value.doctor : null)
   const [searchSeed, setSearchSeed] = useState('')
   const errorNode = error && (
     <FieldHint id={ids.error} error>
@@ -238,7 +278,8 @@ function DoctorPicker({ value, onChange, error }) {
     const legacy = value.mode === 'legacy'
     body = (
       <div className="flex flex-wrap items-start gap-3 border-2 border-ink bg-white px-4 py-3 outline outline-1 outline-offset-[-6px] outline-ink">
-        <div className="min-w-0 flex-1">
+        {/* Màn hẹp: nút Đổi bác sĩ xuống dòng dưới thay vì ép chữ thành cột hẹp */}
+        <div className="min-w-0 flex-[1_1_16rem]">
           {legacy ? (
             <>
               <strong className="font-bold text-ink">BS. {value.name}</strong>
@@ -247,7 +288,7 @@ function DoctorPicker({ value, onChange, error }) {
               </p>
             </>
           ) : (
-            <DoctorLine doctor={value.doctor} />
+            <DoctorLine doctor={chosen} large />
           )}
         </div>
         <Button

@@ -111,11 +111,14 @@ function PostList({ filters, query = '', userId, saved: savedMode = false, kind,
     else if (status !== 'loading') onCount?.('error')
   }, [status, visible.length, onCount])
 
-  const openPost = (post, side) => {
+  // focusId: id bình luận / trả lời cần làm nổi bật khi mở (vd. phản hồi của bác sĩ)
+  const openPost = (post, side, focusId) => {
     const next = new URLSearchParams(params)
     next.set('post', post._id)
     if (side === 'B') next.set('side', 'B')
     else next.delete('side')
+    if (focusId) next.set('binhluan', focusId)
+    else next.delete('binhluan')
     setParams(next)
   }
 

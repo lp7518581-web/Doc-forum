@@ -209,13 +209,13 @@ export async function analyzePost(post) {
 // AI giữ lại bài đã đăng (chỉ khi LLM_REVIEW=all): vào hàng chờ, không bao giờ tự từ chối
 async function holdPublished(post, ai) {
   await PostModel.setStatus(post._id, 'pending', {
-    flags: withFlag(post.moderation?.flags, 'ai_risk', snippet(ai.summary, 120)),
+    flags: withFlag(post.moderation?.flags, 'ai_risk', ''),
     entry: historyEntry('ai_held', null, { recommendation: ai.recommendation, risk: ai.risk })
   })
   if (kindOf(post) === 'review') await DoctorModel.syncForPost(post)
   const title = snippet(post.title || 'bài viết', 50)
   await notify([{ userId: post.author?._id, type: 'post_held', postId: post._id, message: `Bài “${title}” cần quản trị viên xem lại trước khi hiện tiếp.` }])
-  await notifyAdmins({ type: 'post_pending', link: '/admin/duyet-bai', postId: post._id, message: `AI giữ lại bài “${title}” (${AI_LABEL[ai.risk].toLowerCase()})` }, SYSTEM_SENDER)
+  await notifyAdmins({ type: 'post_pending', link: '/admin/duyet-bai', postId: post._id, message: `Bài “${title}” cần xem lại trước khi hiện tiếp.` }, SYSTEM_SENDER)
 }
 
 /**

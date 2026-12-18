@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Bell, Bookmark, Bot, LifeBuoy, LogOut, MessageCircle, Search, ShieldCheck, UserRound } from 'lucide-react'
+import { Bell, Bookmark, Bot, LifeBuoy, LogOut, MessageCircle, Search, ShieldCheck, Stethoscope, UserRound } from 'lucide-react'
 import { useAuth } from '~/context/AuthContext'
 import useInbox from '~/hooks/useInbox'
 import { Wordmark } from '~/components/Brand'
@@ -9,6 +9,7 @@ import { InboxPanel, FriendsPanel } from '~/components/InboxPanels'
 import { Button } from '~/components/ui/button'
 import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger } from '~/components/ui/misc'
 import { cn } from '~/lib/utils'
+import { forumUrl } from '~/utils/constants'
 
 // Ô tìm: trên bảng tin thì lọc ngay khi gõ; ở trang khác thì Enter để sang bảng tin
 function SearchBox() {
@@ -36,7 +37,7 @@ function SearchBox() {
       role="search"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!onForum) navigate(value.trim() ? `/forum?q=${encodeURIComponent(value.trim())}` : '/forum')
+        if (!onForum) navigate(forumUrl('review', { q: value.trim() }))
       }}
       className="flex h-[42px] w-full max-w-[460px] items-center gap-2 border-[1.5px] border-ink bg-white px-2.5 focus-within:border-2 focus-within:shadow-[inset_0_0_0_1px_var(--color-ink)]"
     >
@@ -169,6 +170,12 @@ function SiteHeader({ search = true }) {
                   <DropdownMenuItem onSelect={() => navigate('/da-luu')}>
                     <Bookmark /> Bài đã lưu
                   </DropdownMenuItem>
+                  {/* Tài khoản bác sĩ: trang theo dõi bài đánh giá về mình, ảnh hồ sơ, mật khẩu */}
+                  {user.role === 'doctor' && (
+                    <DropdownMenuItem onSelect={() => navigate('/bac-si')}>
+                      <Stethoscope /> Trang bác sĩ của tôi
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onSelect={() => navigate('/tro-ly')}>
                     <Bot /> Hỏi trợ lý
                   </DropdownMenuItem>

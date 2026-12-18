@@ -28,6 +28,8 @@ const TYPE_ICON = {
   report_result: Flag,
   doctor_proposed: Stethoscope,
   doctor_verified: BadgeCheck,
+  doctor_review: Stethoscope,
+  doctor_photo_removed: EyeOff,
   post_pending: Clock,
   post_approved: BadgeCheck,
   post_rejected: Ban,

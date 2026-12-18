@@ -11,7 +11,7 @@ import { BrandStripe, JCard, RatingMark, TrackHead, TrackRow } from '~/component
 import { cn } from '~/lib/utils'
 import { Button } from '~/components/ui/button'
 import { Skeleton } from '~/components/ui/misc'
-import { SPECIALTIES } from '~/utils/constants'
+import { SPECIALTIES, forumUrl } from '~/utils/constants'
 import { timeAgo } from '~/utils/format'
 
 const EASE = [0.16, 1, 0.3, 1]
@@ -105,7 +105,7 @@ function Landing() {
             role="search"
             onSubmit={(e) => {
               e.preventDefault()
-              navigate(query.trim() ? `/forum?q=${encodeURIComponent(query.trim())}` : '/forum')
+              navigate(forumUrl('review', { q: query.trim() }))
             }}
             className="mt-7 flex max-w-xl flex-col gap-2 sm:flex-row"
           >
@@ -170,7 +170,7 @@ function Landing() {
             return (
               <li key={s}>
                 <Link
-                  to={`/forum?specialty=${encodeURIComponent(s)}`}
+                  to={forumUrl('review', { specialty: s })}
                   className={cn(
                     'inline-flex min-h-11 items-center gap-3 border-[1.5px] bg-white px-3 no-underline transition-colors hover:bg-ink-wash',
                     n ? 'border-ink text-ink' : 'border-rule-strong text-ink-faded'

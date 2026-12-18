@@ -14,9 +14,11 @@ import { REJECT_REASONS, historyEntry } from '~/services/moderationService'
 import { notify, snippet } from '~/services/notificationService'
 import { emitToAdmins } from '~/sockets/realtime'
 import { announceToFriends } from '~/controllers/createPost'
+import { notifyReviewedDoctor } from '~/services/doctorAccountService'
 import { llmEnabled, llmInfo } from '~/rag/llmClient'
-import { backfillPrecedents, indexDecision, indexGuide, indexPosts, indexRules } from '~/rag/indexer'
-import { postIndexEnabled, postIndexState } from '~/rag/postIndex'
+import { indexDecision } from '~/rag/indexer'
+import { jobMessage, startKnowledgeJob } from '~/rag/knowledgeJob'
+import { postIndexState } from '~/rag/postIndex'
 import { AI_LABEL, reviewPost } from '~/rag/reviewer'
 import { queueState } from '~/rag/queue'
 import { countByKind, vectorMode } from '~/rag/vectorStore'
@@ -33,7 +35,7 @@ const ACTION_LABEL = {
   rejected: 'Từ chối',
   resubmitted: 'Sửa và gửi lại',
   auto_hidden: 'Tự ẩn vì báo cáo',
-  ai_held: 'AI giữ lại'
+  ai_held: 'Giữ lại để xem'
 }
 
 // Gợi ý của AI cho quản trị viên (không gửi số token / ngữ cảnh thô ra client)
@@ -259,6 +261,7 @@ async function approveOne(id, admin) {
   )
   // Lần đầu bài được công khai: báo bạn bè của người viết như khi đăng bình thường
   if (!post.publishedAt && post.author?._id) await announceToFriends(post, post._id, post.author)
+  if (!post.publishedAt && kindOf(post) === 'review') await notifyReviewedDoctor(post, post._id)
   return { _id: String(post._id), status: 'published' }
 }
 
@@ -354,19 +357,13 @@ router.get('/moderation/ai', async (req, res) => {
 // POST /v1/admin/moderation/ai/reindex — nạp lại quy tắc (guidelines.md), hướng dẫn cho trợ lý (siteGuide.js), án lệ và bài viết công khai vào kho vector
 router.post(
   '/moderation/ai/reindex',
-  handle(async () => {
+  handle(async (req) => {
     if (!llmEnabled()) throw new ModerationError(400, AI_DISABLED)
-    const rules = await indexRules()
-    const guide = await indexGuide()
-    const precedents = await backfillPrecedents()
-    const posts = postIndexEnabled() ? await indexPosts() : null
-    return {
-      rules,
-      guide,
-      precedents,
-      posts,
-      message: `Đã cập nhật kho tri thức: ${rules.total} mục quy tắc (${rules.embedded} mục mới / sửa), ${guide.total} mục hướng dẫn cho trợ lý, ${precedents.total} án lệ${posts ? `, ${posts.total} bài viết công khai (${posts.embedded} bài mới / sửa, gỡ ${posts.removed} bài)` : ''}.`
-    }
+    // Dùng chung khoá với trang Quản trị → Kho tri thức: không chạy chồng hai lần nạp
+    const job = startKnowledgeJob('all', req.user)
+    if (!job) throw new ModerationError(409, 'Kho tri thức đang được cập nhật, hãy đợi lần này xong.')
+    const result = await job
+    return { ...result, message: jobMessage(result) }
   })
 )
 

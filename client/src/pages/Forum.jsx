@@ -10,6 +10,7 @@ import AdSlot from '~/components/AdSlot'
 import { RankingPanel, TopDoctorsStrip, useRanking } from '~/components/Ranking'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '~/components/ui/misc'
+import { POST_KINDS, kindFromParams, setKindParam } from '~/utils/constants'
 
 // Chỉ có Hà Nội nên không còn lọc theo tỉnh / thành
 const FILTER_KEYS = ['specialty', 'workplace', 'sort']
@@ -43,8 +44,8 @@ function Forum() {
   const ranking = useRanking()
   const [count, setCount] = useState(null)
   const query = params.get('q') || ''
-  // Hai tab của bảng tin: bài đánh giá bác sĩ (mặc định) và thảo luận, chia sẻ (?loai=thao-luan)
-  const kind = params.get('loai') === 'thao-luan' ? 'discussion' : 'review'
+  // Hai tab của bảng tin: Thảo luận (mặc định, đứng trước) và Đánh giá bác sĩ (?loai=danh-gia)
+  const kind = kindFromParams(params)
   const discussion = kind === 'discussion'
 
   // Bộ lọc nằm trên URL: giữ được khi tải lại, quay lại, hoặc gửi đường dẫn
@@ -53,8 +54,9 @@ function Forum() {
     [params]
   )
 
+  // Đổi bộ lọc không làm đổi tab: ghi rõ tab đang xem (tab Đánh giá có thể chỉ được suy ra từ bộ lọc bệnh viện)
   const setFilters = (next) => {
-    const p = new URLSearchParams(params)
+    const p = setKindParam(new URLSearchParams(params), kindFromParams(params))
     FILTER_KEYS.forEach((k) => {
       const v = next[k]
       if (v && !(k === 'sort' && v === 'newest')) p.set(k, v)
@@ -64,7 +66,7 @@ function Forum() {
   }
 
   const resetAll = () => {
-    const p = new URLSearchParams(params)
+    const p = setKindParam(new URLSearchParams(params), kindFromParams(params))
     ;['specialty', 'city', 'workplace', 'q'].forEach((k) => p.delete(k))
     setParams(p, { replace: true })
   }
@@ -81,9 +83,7 @@ function Forum() {
   }
 
   const setKind = (value) => {
-    const p = new URLSearchParams(params)
-    if (value === 'discussion') p.set('loai', 'thao-luan')
-    else p.delete('loai')
+    const p = setKindParam(new URLSearchParams(params), value)
     setCount(null)
     setParams(p, { replace: true })
   }
@@ -115,8 +115,11 @@ function Forum() {
 
           <Tabs value={kind} onValueChange={setKind} className="mb-5">
             <TabsList aria-label="Loại bài">
-              <TabsTrigger value="review">Đánh giá bác sĩ</TabsTrigger>
-              <TabsTrigger value="discussion">Thảo luận</TabsTrigger>
+              {POST_KINDS.map((k) => (
+                <TabsTrigger key={k.value} value={k.value}>
+                  {k.value === 'review' ? k.label : k.short}
+                </TabsTrigger>
+              ))}
             </TabsList>
           </Tabs>
           {discussion && <p className="-mt-2 mb-5 max-w-[62ch] text-muted">Hỏi đáp và chia sẻ kinh nghiệm đi khám. Bài thảo luận không chấm sao, mọi người trả lời bằng bình luận.</p>}

@@ -1,5 +1,5 @@
 import { admin } from '../config/firebaseAdmin'
-import { UserModel } from '~/models/user'
+import { userFromToken } from '~/utils/tokenUser'
 
 export const verifySocketToken = async (socket, next) => {
   if (!admin.apps.length) return next(new Error('Firebase Admin credentials are not configured on the server.'))
@@ -9,7 +9,7 @@ export const verifySocketToken = async (socket, next) => {
     if (!token) return next(new Error('No token provided'))
 
     const decodedToken = await admin.auth().verifyIdToken(token)
-    const userInDb = await UserModel.findByEmail(decodedToken.email)
+    const userInDb = await userFromToken(decodedToken)
     if (!userInDb) return next(new Error('User not found'))
 
     socket.user = {

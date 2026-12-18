@@ -12,6 +12,7 @@ import { emitToAdmins } from '~/sockets/realtime'
 import { runSync, sourcesOverview, stopSync } from '~/services/directorySync'
 import { sourceByKey } from '~/crawlers'
 import { doctorNameKey } from '~/utils/textKey'
+import { ensureDoctorAccountsQuietly, retireDoctorAccount, syncDoctorAccountProfile } from '~/services/doctorAccountService'
 
 const router = express.Router()
 
@@ -143,6 +144,8 @@ router.post(
       sourceUrl,
       verifiedBy: req.user
     })
+    // Bác sĩ mới đã xác minh: tự có tài khoản bác sĩ
+    await ensureDoctorAccountsQuietly()
     return res.status(201).json({ doctor: adminDoctor(doctor), message: `Đã thêm BS. ${name} vào danh bạ.` })
   })
 )
@@ -191,6 +194,9 @@ router.patch(
     if (edited) {
       await GET_DB().collection('doctors').updateOne({ _id: current._id }, { $set: { adminEditedAt: new Date() } })
     }
+    // Vừa xác minh: tạo tài khoản bác sĩ; đổi tên: tên tài khoản đổi theo
+    if (updated.verification === 'verified' && !updated.accountId) await ensureDoctorAccountsQuietly()
+    if (changes.name) await syncDoctorAccountProfile(updated)
     if (current.verification !== 'verified' && updated.verification === 'verified' && current.proposedBy?._id) {
       await notify(
         [
@@ -215,6 +221,7 @@ router.post(
     const target = await loadDoctor(req.body?.targetId)
     if (String(source._id) === String(target._id)) throw new DirectoryError('Hãy chọn một bác sĩ khác để gộp vào.')
     const merged = await DoctorModel.merge(source._id, target._id)
+    await ensureDoctorAccountsQuietly()
     return res.json({ doctor: adminDoctor(merged), message: `Đã gộp vào BS. ${target.doctor}.` })
   })
 )
@@ -227,6 +234,8 @@ router.delete(
     const count = await GET_DB().collection('posts').countDocuments({ doctorId: doctor._id })
     if (count) throw new DirectoryError(`Đang có ${count} bài viết về bác sĩ này. Hãy gộp vào bác sĩ đúng thay vì xoá.`)
     await DoctorModel.remove(doctor._id)
+    // Hồ sơ không còn: tài khoản bác sĩ của hồ sơ đó cũng không đăng nhập được nữa
+    await retireDoctorAccount(doctor._id)
     return res.json({ message: `Đã xoá BS. ${doctor.doctor} khỏi danh bạ.` })
   })
 )

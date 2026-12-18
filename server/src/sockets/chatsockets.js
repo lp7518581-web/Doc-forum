@@ -1,6 +1,6 @@
 // src/sockets/chatsockets.js
 import { admin } from '~/config/firebaseAdmin.js'
-import { UserModel } from '~/models/user.js'
+import { userFromToken } from '~/utils/tokenUser.js'
 import { ADMIN_ROOM, setIO, userRoom } from '~/sockets/realtime.js'
 import { isAdminEmail } from '~/utils/admin.js'
 
@@ -19,7 +19,7 @@ export const initSockets = (io) => {
     try {
       const decoded = await admin.auth().verifyIdToken(token)
 
-      const userInDb = await UserModel.findByEmail(decoded.email)
+      const userInDb = await userFromToken(decoded)
       if (!userInDb) return next(new Error('User not found in DB'))
       if (userInDb.banned) return next(new Error('Account banned'))
 

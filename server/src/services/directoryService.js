@@ -1,7 +1,7 @@
 // Gắn bài đánh giá với một bác sĩ trong danh bạ.
 // Người viết chọn bác sĩ có sẵn (doctorId) hoặc đề xuất bác sĩ mới (newDoctor); tên gõ tự do không còn được nhận.
 import { ObjectId } from 'mongodb'
-import { DoctorModel } from '~/models/doctorModel'
+import { DoctorModel, isPickable } from '~/models/doctorModel'
 import { FacilityModel } from '~/models/facilityModel'
 import { CITY, SPECIALTIES } from '~/data/facilities'
 import { cleanDoctorName, doctorNameKey } from '~/utils/textKey'
@@ -34,7 +34,10 @@ async function resolveFacility(input = {}, user) {
     if (facility.city !== CITY) throw new DirectoryError('Doc Forum hiện chỉ nhận bác sĩ ở Hà Nội. Hãy chọn một bệnh viện ở Hà Nội.')
     return { facility, created: false }
   }
-  const name = String(input.facilityName || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+  const name = String(input.facilityName || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120)
   if (name.length < 5) throw new DirectoryError('Hãy chọn bệnh viện hoặc ghi rõ tên nơi khám.')
   return FacilityModel.propose(name, CITY, user)
 }
@@ -52,6 +55,8 @@ export async function resolveReviewDoctor(body = {}, user, currentDoctorId = nul
     const doctor = await DoctorModel.findById(body.doctorId)
     if (!doctor?.origin) throw new DirectoryError('Bác sĩ đã chọn không còn trong danh bạ. Hãy chọn lại.')
     const unchanged = currentDoctorId && String(currentDoctorId) === String(doctor._id)
+    if (!unchanged && user?.doctorId && String(user.doctorId) === String(doctor._id)) throw new DirectoryError('Bạn không thể tự đánh giá hồ sơ của chính mình.')
+    if (!unchanged && !isPickable(doctor)) throw new DirectoryError('Bác sĩ đã chọn không còn trong danh bạ. Hãy chọn lại.')
     if (!unchanged && doctor.city !== CITY) throw new DirectoryError('Doc Forum hiện chỉ nhận đánh giá bác sĩ ở Hà Nội.')
     return doctor
   }

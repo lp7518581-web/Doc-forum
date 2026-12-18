@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 import { UserModel } from '~/models/user'
+import { DoctorModel, photoOf } from '~/models/doctorModel'
 
 export const userController = {
   async createOrFindUser(req, res) {
@@ -54,9 +55,14 @@ export const userController = {
         )
       }
 
+      // Tài khoản bác sĩ: trang cá nhân hiện nhãn và liên kết tới hồ sơ trong danh bạ
+      const doctor = user.role === 'doctor' && user.doctorId ? await DoctorModel.findById(user.doctorId) : null
+
       return res.status(200).json({
         user: {
           _id: user._id,
+          role: doctor ? 'doctor' : 'user',
+          doctor: doctor ? { _id: String(doctor._id), doctor: doctor.doctor, title: doctor.title || '', workplace: doctor.workplace || '', photoUrl: photoOf(doctor) } : null,
           name: user.name,
           email: user.email,
           avatar: user.avatar,

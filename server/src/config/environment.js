@@ -112,7 +112,8 @@ export const env = {
   MONGODB_URI: process.env.MONGODB_URI,
   DATABASE_NAME: process.env.DATABASE_NAME,
   APP_HOST: process.env.APP_HOST,
-  APP_PORT: process.env.APP_PORT,
+  // Nền tảng như Railway, Render cấp cổng qua PORT: ưu tiên PORT, không có thì dùng APP_PORT
+  APP_PORT: process.env.PORT || process.env.APP_PORT,
   AUTHOR: process.env.AUTHOR,
   // Số lớp proxy đứng trước server (Docker: 1 = nginx). Để trống khi chạy trực tiếp, tránh bị giả IP qua X-Forwarded-For
   TRUST_PROXY: /^\d+$/.test(process.env.TRUST_PROXY || '') ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY || false,

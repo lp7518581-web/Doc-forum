@@ -15,6 +15,10 @@ RUN npx vite build --base=/
 
 # ---- Tầng chạy ----
 FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Cổng nghe: 80 khi chạy bằng docker compose; Railway / Render đặt PORT riêng.
+# Image nginx thay ${PORT} trong mẫu lúc khởi động; bộ lọc giữ nguyên các biến của nginx ($host, $scheme…)
+ENV PORT=80 \
+    NGINX_ENVSUBST_FILTER=^PORT$
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

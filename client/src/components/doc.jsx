@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { animate, useReducedMotion } from 'motion/react'
-import { BadgeCheck, CircleDashed, Star, StarHalf } from 'lucide-react'
+import { BadgeCheck, CircleDashed, Star, StarHalf, Stethoscope } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
@@ -136,6 +136,20 @@ export function VerifiedMark({ verified, compact = false, className }) {
     <span className={cn('inline-flex items-center gap-1 align-[-3px] text-muted', className)} title="Người dùng đề xuất, quản trị viên chưa đối chiếu">
       <CircleDashed aria-hidden className="size-4 shrink-0" strokeWidth={2} />
       <span className="text-sm">Chưa xác minh</span>
+    </span>
+  )
+}
+
+/* Nhãn cạnh tên người viết / người bình luận là tài khoản bác sĩ (quản trị viên đã xác nhận).
+   self: chính bác sĩ được đánh giá trong bài đang xem */
+export function DoctorAccountTag({ self = false, className }) {
+  return (
+    <span
+      className={cn('hand inline-flex items-center gap-1 border-[1.5px] border-ink bg-white px-1.5 text-[0.9375rem] leading-5 text-ink', className)}
+      title="Tài khoản bác sĩ đã được quản trị viên xác nhận"
+    >
+      <Stethoscope aria-hidden className="size-3.5 shrink-0" strokeWidth={2} />
+      {self ? 'Bác sĩ được đánh giá' : 'Bác sĩ'}
     </span>
   )
 }

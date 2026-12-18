@@ -4,7 +4,7 @@ import { UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import AppShell from '~/components/AppShell'
 import PostList from '~/components/PostList'
-import { BrandStripe, ConfirmDialog, EmptyState, JCard } from '~/components/doc'
+import { BrandStripe, ConfirmDialog, DoctorAccountTag, EmptyState, JCard } from '~/components/doc'
 import { Button } from '~/components/ui/button'
 import { Avatar, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/misc'
 import { friendApi, postApi, userApi } from '~/api'
@@ -160,6 +160,17 @@ function Profile() {
                 <Avatar src={profile.avatar} name={profile.name} className="size-20 -rotate-[1.5deg] border-2 text-[2rem] sm:size-[104px]" />
                 <div className="min-w-[220px] flex-1">
                   <h1 className="hand text-[2.25rem] leading-none text-ink sm:text-[2.875rem]">{profile.name || 'Người dùng'}</h1>
+                  {/* Tài khoản bác sĩ đã xác nhận: nối tới hồ sơ trong danh bạ */}
+                  {profile.doctor && (
+                    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
+                      <DoctorAccountTag />
+                      <span>
+                        BS. {profile.doctor.doctor}
+                        {profile.doctor.workplace && ` · ${profile.doctor.workplace}`}
+                      </span>
+                      {isMe && <Link to="/bac-si">Trang bác sĩ của tôi</Link>}
+                    </p>
+                  )}
                   <p className="mt-1 text-body tabular">
                     {postCount != null && `${postCount} bài viết · `}Tham gia {dayMonthYear(profile.createdAt)}
                     {isMe && profile.email && ` · ${profile.email}`}

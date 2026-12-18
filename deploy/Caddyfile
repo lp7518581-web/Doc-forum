@@ -1,0 +1,7 @@
+# Cổng HTTPS cho môi trường thật (bật bằng profile "https", xem docs/DOCKER.md mục 6).
+# Caddy tự xin và gia hạn chứng chỉ Let's Encrypt cho DOMAIN, tự chuyển http → https, chuyển cả WebSocket.
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:80
+}

@@ -4,6 +4,10 @@
 //   origin: 'admin' | 'user' | 'legacy' (từ tên gõ tay trong bài cũ) | 'crawl' (đồng bộ từ nguồn công khai, src/crawlers)
 //   sources: [{ key, label, externalId, url, seenAt }] — các nguồn công khai có hồ sơ bác sĩ này (lần đồng bộ gần nhất còn thấy)
 //   title: học hàm / học vị như nguồn ghi ("PGS.TS.BS", "BS.CKII"), tách khỏi họ tên
+//   photoUrl: đường dẫn ảnh hồ sơ trên nguồn (Hello Bacsi); diễn đàn không tải ảnh về
+//   specialtyLabels: tên khoa đúng như nguồn ghi, để hiển thị ("Ung thư - Ung bướu"); specialty vẫn là khoa của diễn đàn (để lọc)
+//   accountId: tài khoản bác sĩ (users._id) hệ thống tự tạo cho hồ sơ này, xem services/doctorAccountService.js
+//   ownPhotoUrl: ảnh bác sĩ tự tải lên; hiện thay cho photoUrl, đồng bộ nguồn không ghi đè
 // Điểm, số lượt chấm, chuyên khoa từ bài viết vẫn được tính lại mỗi khi bài thay đổi.
 //
 // Bản ghi không có trường origin là hồ sơ kiểu cũ (dẫn xuất từ tên gõ tay) còn sót lại
@@ -13,6 +17,8 @@ import { GET_DB } from '~/config/mongodb'
 import { postChanged } from '~/services/postChanges'
 import { CITY } from '~/data/facilities'
 import { PUBLIC_POST } from '~/models/postModel'
+import { ACTIVE_SOURCE_KEYS } from '~/crawlers'
+import { DoctorAccountModel } from '~/models/doctorAccountModel'
 import { doctorNameKey, escapeRegex, facilityKey, plainKey, searchTokens } from '~/utils/textKey'
 
 const DOCTOR_COLLECTION_NAME = 'doctors'
@@ -22,9 +28,18 @@ const posts = () => GET_DB().collection(POST_COLLECTION_NAME)
 const toId = (id) => (id instanceof ObjectId ? id : new ObjectId(String(id)))
 // Bài đánh giá đã công khai: bài chờ duyệt / bị từ chối / tạm ẩn không tính vào điểm và không hiện trên hồ sơ
 const REVIEW = { kind: { $ne: 'discussion' }, ...PUBLIC_POST }
+// Bác sĩ được chọn khi đăng bài: hồ sơ từ nguồn đang dùng (Hello Bacsi) hoặc do người dùng / quản trị viên thêm.
+// Hồ sơ do nguồn đã gỡ (Tâm Anh, Vinmec) tạo ra bị ẩn khỏi ô chọn; bài cũ về họ vẫn hiện bình thường.
+export const STALE_SOURCE = { origin: 'crawl', 'sources.key': { $nin: ACTIVE_SOURCE_KEYS } }
+export const PICKABLE = { $nor: [STALE_SOURCE] }
+export const isPickable = (d) => Boolean(d?.origin) && !(d.origin === 'crawl' && !(d.sources || []).some((s) => ACTIVE_SOURCE_KEYS.includes(s.key)))
+const https = (url) => (/^https:\/\/\S+$/.test(url || '') ? url : '')
+// Ảnh hiển thị: ảnh bác sĩ tự tải lên (tài khoản bác sĩ) trước, rồi mới đến ảnh từ nguồn công khai
+export const photoOf = (d) => d?.ownPhotoUrl || d?.photoUrl || ''
 
 // Chuỗi dùng cho ô tìm: tên + nơi làm việc + chuyên khoa, đã bỏ dấu
-const searchKeyOf = (d) => [doctorNameKey(d.doctor), facilityKey(d.workplace), plainKey(d.city), plainKey(d.specialty)].filter(Boolean).join(' ')
+const searchKeyOf = (d) =>
+  [doctorNameKey(d.doctor), facilityKey(d.workplace), plainKey(d.city), plainKey(d.specialty), ...(d.specialtyLabels || []).map(plainKey)].filter(Boolean).join(' ')
 
 // Các trường bác sĩ chép sang bài viết để bảng tin, bộ lọc và tìm kiếm không phải tra thêm
 export const doctorFieldsForPost = (d) => ({
@@ -32,7 +47,10 @@ export const doctorFieldsForPost = (d) => ({
   doctor: d.doctor,
   workplace: d.workplace || '',
   city: d.city || '',
-  doctorVerified: d.verification === 'verified'
+  doctorVerified: d.verification === 'verified',
+  doctorPhotoUrl: photoOf(d),
+  // Ảnh bác sĩ tự tải lên (chân dung) hay ảnh nửa người từ nguồn: giao diện cắt khung khác nhau
+  doctorPhotoOwn: Boolean(d.ownPhotoUrl)
 })
 
 export const publicDoctor = (d) =>
@@ -41,6 +59,10 @@ export const publicDoctor = (d) =>
     doctor: d.doctor,
     title: d.title || '',
     specialty: d.specialty || '',
+    specialtyLabels: d.specialtyLabels || [],
+    photoUrl: photoOf(d),
+    ownPhoto: Boolean(d.ownPhotoUrl),
+    hasAccount: Boolean(d.accountId),
     facilityId: d.facilityId ? String(d.facilityId) : null,
     workplace: d.workplace || '',
     city: d.city || '',
@@ -75,12 +97,27 @@ export const DoctorModel = {
     return col().findOne(query)
   },
 
-  async create({ name, title = '', facility, specialty = '', verification = 'pending', origin = 'user', proposedBy = null, sourceUrl = '', verifiedBy = null, sources = [] }) {
+  async create({
+    name,
+    title = '',
+    facility,
+    specialty = '',
+    specialtyLabels = [],
+    photoUrl = '',
+    verification = 'pending',
+    origin = 'user',
+    proposedBy = null,
+    sourceUrl = '',
+    verifiedBy = null,
+    sources = []
+  }) {
     const doc = {
       doctor: name,
       nameKey: doctorNameKey(name),
       title,
       specialty,
+      specialtyLabels,
+      photoUrl: https(photoUrl),
       facilityId: facility?._id || null,
       workplace: facility?.name || '',
       city: facility?.city || '',
@@ -104,7 +141,7 @@ export const DoctorModel = {
   },
 
   // Sửa thông tin bác sĩ; nơi làm việc lấy từ danh bạ cơ sở. Bài viết về bác sĩ này được cập nhật theo.
-  async update(id, { name, title, facility, specialty, sourceUrl, verification, verifiedBy }) {
+  async update(id, { name, title, facility, specialty, specialtyLabels, photoUrl, ownPhotoUrl, sourceUrl, verification, verifiedBy }) {
     const current = await this.findById(id)
     if (!current) return null
     const next = { ...current }
@@ -119,6 +156,9 @@ export const DoctorModel = {
     }
     if (title !== undefined) next.title = title
     if (specialty !== undefined) next.specialty = specialty
+    if (specialtyLabels !== undefined) next.specialtyLabels = specialtyLabels
+    if (photoUrl !== undefined) next.photoUrl = https(photoUrl)
+    if (ownPhotoUrl !== undefined) next.ownPhotoUrl = https(ownPhotoUrl)
     if (sourceUrl !== undefined) next.sourceUrl = sourceUrl
     if (verification !== undefined && verification !== current.verification) {
       next.verification = verification
@@ -202,7 +242,7 @@ export const DoctorModel = {
 
   // Ô gợi ý khi đăng bài: tìm theo tên, nơi làm việc, chuyên khoa (không dấu); đã xác minh lên trước
   async search({ q = '', city = '', facilityId = '', limit = 20 } = {}) {
-    const query = { origin: { $exists: true } }
+    const query = { origin: { $exists: true }, ...PICKABLE }
     if (city) query.city = city
     if (facilityId && ObjectId.isValid(String(facilityId))) query.facilityId = toId(facilityId)
     const tokens = searchTokens(q)
@@ -240,6 +280,15 @@ export const DoctorModel = {
     const moved = await postIdsOf(toId(sourceId))
     await posts().updateMany({ doctorId: toId(sourceId) }, { $set: doctorFieldsForPost(target) })
     postChanged(moved)
+    // Tài khoản bác sĩ của hồ sơ bị gộp: chuyển sang hồ sơ đích nếu hồ sơ đích chưa có tài khoản, không thì gỡ
+    const source = await this.findById(sourceId)
+    if (source?.accountId && !target.accountId) {
+      await col().updateOne({ _id: target._id }, { $set: { accountId: source.accountId, ...(source.ownPhotoUrl && !target.ownPhotoUrl ? { ownPhotoUrl: source.ownPhotoUrl } : {}) } })
+      await GET_DB().collection('users').updateOne({ _id: source.accountId }, { $set: { doctorId: target._id, updatedAt: new Date() } })
+      await DoctorAccountModel.moveDoctor(source._id, target._id)
+    } else if (source?.accountId) {
+      await DoctorAccountModel.retire(source._id)
+    }
     await col().deleteOne({ _id: toId(sourceId) })
     return this.recompute(targetId)
   },

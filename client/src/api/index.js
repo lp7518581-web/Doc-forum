@@ -64,6 +64,15 @@ export const doctorApi = {
   posts: (doctorId) => data(axiosClient.get('/doctors/posts', { params: { doctorId } }))
 }
 
+// Tài khoản bác sĩ của người đang đăng nhập
+export const doctorAccountApi = {
+  get: () => data(axiosClient.get('/doctor-account')),
+  // { username, password } → { token }: Firebase custom token để đăng nhập
+  login: (body) => data(axiosClient.post('/doctor-account/login', body)),
+  changePassword: (body) => data(axiosClient.patch('/doctor-account/password', body)),
+  setPhoto: (photoUrl) => data(axiosClient.patch('/doctor-account/photo', { photoUrl }))
+}
+
 export const facilityApi = {
   list: (city) => data(axiosClient.get('/facilities', { params: city ? { city } : {} }))
 }
@@ -100,14 +109,17 @@ export const adminApi = {
   directorySources: () => data(axiosClient.get('/admin/directory/sources')),
   syncDirectory: (source = 'all') => data(axiosClient.post('/admin/directory/sync', { source })),
   stopSync: () => data(axiosClient.post('/admin/directory/sync/stop')),
+  // Tài khoản bác sĩ (tự tạo cho mỗi bác sĩ): danh sách, cấp lại mật khẩu, gỡ ảnh tự đăng
+  doctorAccounts: () => data(axiosClient.get('/admin/doctor-accounts')),
+  resetDoctorPassword: (id) => data(axiosClient.post(`/admin/doctor-accounts/${id}/reset-password`)),
+  removeDoctorPhoto: (doctorId) => data(axiosClient.delete(`/admin/doctors/${doctorId}/own-photo`)),
   // Duyệt bài theo rủi ro
   moderation: (status = 'pending') => data(axiosClient.get('/admin/moderation', { params: { status } })),
   moderationCounts: () => data(axiosClient.get('/admin/moderation/counts')),
   approvePost: (id) => data(axiosClient.post(`/admin/moderation/${id}/approve`)),
   rejectPost: (id, reason, message) => data(axiosClient.post(`/admin/moderation/${id}/reject`, { reason, message })),
   moderateBulk: (ids, action, reason, message) => data(axiosClient.post('/admin/moderation/bulk', { ids, action, reason, message })),
-  // Lớp AI hỗ trợ duyệt (RAG + Gemini / Ollama / OpenAI)
-  aiStatus: () => data(axiosClient.get('/admin/moderation/ai')),
-  analyzePost: (id) => data(axiosClient.post(`/admin/moderation/${id}/ai`, {}, { timeout: 120000 })),
-  reindexAi: () => data(axiosClient.post('/admin/moderation/ai/reindex', {}, { timeout: 300000 }))
+  // Kho tri thức của trợ lý (RAG): trạng thái, cập nhật ngay (chạy nền ở máy chủ)
+  knowledge: () => data(axiosClient.get('/admin/knowledge')),
+  syncKnowledge: (scope = 'posts') => data(axiosClient.post('/admin/knowledge/sync', { scope }))
 }

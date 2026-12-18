@@ -40,11 +40,35 @@ export const SORTS = [
   { value: 'rated', label: 'Điểm cao nhất' }
 ]
 
-// Hai loại bài trên bảng tin. Bài cũ không có trường kind là bài đánh giá.
+// Hai loại bài trên bảng tin, theo thứ tự hiện: Thảo luận đứng trước Đánh giá bác sĩ.
+// Bài cũ không có trường kind là bài đánh giá.
 export const POST_KINDS = [
-  { value: 'review', label: 'Đánh giá bác sĩ', short: 'Đánh giá' },
-  { value: 'discussion', label: 'Thảo luận, chia sẻ', short: 'Thảo luận' }
+  { value: 'discussion', label: 'Thảo luận, chia sẻ', short: 'Thảo luận' },
+  { value: 'review', label: 'Đánh giá bác sĩ', short: 'Đánh giá' }
 ]
+
+// Tab đang xem nằm trên URL: ?loai=thao-luan | ?loai=danh-gia; không ghi = tab đầu (Thảo luận).
+// Đường dẫn cũ chỉ có bộ lọc của bài đánh giá (bệnh viện, xếp theo điểm) vẫn mở tab Đánh giá.
+const KIND_PARAM = { discussion: 'thao-luan', review: 'danh-gia' }
+export const DEFAULT_KIND = POST_KINDS[0].value
+export const kindFromParams = (params) => {
+  const v = params.get('loai')
+  if (v === KIND_PARAM.review) return 'review'
+  if (v === KIND_PARAM.discussion) return 'discussion'
+  if (params.get('workplace') || params.get('sort') === 'rated') return 'review'
+  return DEFAULT_KIND
+}
+export const setKindParam = (params, kind) => {
+  if (kind === DEFAULT_KIND) params.delete('loai')
+  else params.set('loai', KIND_PARAM[kind])
+  return params
+}
+// Đường dẫn tới bảng tin ở đúng tab, kèm bộ lọc: forumUrl('review', { specialty: 'Nhi khoa' })
+export const forumUrl = (kind = DEFAULT_KIND, extra = {}) => {
+  const p = setKindParam(new URLSearchParams(Object.entries(extra).filter(([, v]) => v)), kind)
+  const qs = p.toString()
+  return qs ? `/forum?${qs}` : '/forum'
+}
 export const kindOf = (post) => (post?.kind === 'discussion' ? 'discussion' : 'review')
 export const isDiscussion = (post) => kindOf(post) === 'discussion'
 

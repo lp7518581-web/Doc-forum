@@ -142,6 +142,20 @@ export async function backfillPrecedents({ limit = 500 } = {}) {
 // Bài chờ duyệt / bị từ chối / tạm ẩn / đã xoá bị gỡ khỏi kho (xem syncPosts, rag/postIndex.js).
 const dateVi = (d) => (d ? new Date(d).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'không rõ ngày')
 
+// Phản hồi của tài khoản bác sĩ trong bình luận (tối đa 3, mới nhất trước): trợ lý biết bác sĩ đã trả lời gì.
+// Bình luận của người thường không đưa vào kho (ngắn, nhiều nhiễu, có thể chứa thông tin cá nhân).
+function doctorResponses(post) {
+  const items = (post.comments || [])
+    .flatMap((c) => [c, ...(c.replies || [])])
+    .filter((c) => c?.user?.doctorId && (c.content || '').trim())
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, 3)
+  return items.map((c) => {
+    const self = post.doctorId && String(c.user.doctorId) === String(post.doctorId)
+    return `Phản hồi của ${self ? 'chính bác sĩ được đánh giá' : 'một bác sĩ trên diễn đàn'} (BS. ${c.user.name || 'không rõ'}, ${dateVi(c.createdAt)}): ${redact(c.content).slice(0, 400)}`
+  })
+}
+
 export function postChunk(post) {
   const kind = kindOf(post)
   const specialty = post.tags?.[0] || ''
@@ -149,7 +163,7 @@ export function postChunk(post) {
     kind === 'review'
       ? `Bài đánh giá BS. ${post.doctor || 'không rõ'}${post.workplace ? ` (${post.workplace})` : ''}${specialty ? `, khoa ${specialty}` : ''}, ${post.rating ? `chấm ${post.rating}/5 sao` : 'không chấm sao'}, đăng ngày ${dateVi(post.createdAt)}`
       : `Bài thảo luận${specialty ? ` (${specialty})` : ''}, đăng ngày ${dateVi(post.createdAt)}`
-  const text = [header, `Tiêu đề: ${redact(post.title || '')}`, redact(post.content || '').slice(0, 1200)].join('\n')
+  const text = [header, `Tiêu đề: ${redact(post.title || '')}`, redact(post.content || '').slice(0, 1200), ...doctorResponses(post)].join('\n')
   return {
     key: `post:${post._id}`,
     kind: 'post',
@@ -192,7 +206,7 @@ export async function syncPosts(ids) {
 
 /**
  * Đối chiếu toàn bộ: mọi bài công khai có trong kho với nội dung mới nhất, bài không còn công khai bị gỡ.
- * Chạy khi lập chỉ mục (npm run rag:index, nút "Cập nhật kho tri thức") và định kỳ (RAG_POST_SYNC_MINUTES).
+ * Chạy khi lập chỉ mục (npm run rag:index) và định kỳ (RAG_POST_SYNC_MINUTES).
  */
 export async function indexPosts({ limit = 5000 } = {}) {
   const posts = await GET_DB().collection('posts').find(PUBLIC_POST).sort({ createdAt: -1 }).limit(limit).toArray()

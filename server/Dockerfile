@@ -25,5 +25,5 @@ COPY --from=build /app/build ./build
 USER node
 EXPOSE 8017
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.APP_PORT||8017)+'/v1/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||process.env.APP_PORT||8017)+'/v1/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "build/src/server.js"]

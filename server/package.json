@@ -17,6 +17,7 @@
     "start": "node ./build/src/server.js",
     "migrate:directory": "babel-node ./src/scripts/migrateDirectory.js",
     "prune:outside-hanoi": "babel-node ./src/scripts/pruneOutsideHanoi.js",
+    "prune:sources": "babel-node ./src/scripts/pruneSources.js",
     "sync:directory": "babel-node ./src/scripts/syncDirectory.js",
     "rag:setup": "babel-node ./src/scripts/ragSetup.js",
     "rag:index": "babel-node ./src/scripts/ragIndex.js",

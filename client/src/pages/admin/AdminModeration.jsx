@@ -14,7 +14,6 @@ import { cn } from '~/lib/utils'
 import { dateTime, dayMonthYear, timeAgo } from '~/utils/format'
 import { emitPostsChanged } from '~/utils/postEvents'
 import { AdminTitle } from './AdminLayout'
-import { AiStatusBar, AiSuggestion } from './AiPanel'
 
 // Tab ↔ tham số URL (?muc=), để thông báo và link mở thẳng đúng hàng
 const TABS = [
@@ -31,8 +30,8 @@ const SUGGEST = { offensive: 'offensive', contact_info: 'personal_info', link: '
 const suggestReason = (flags = []) => flags.map((f) => SUGGEST[f.code]).find(Boolean) || ''
 
 function FlagChip({ flag: raw }) {
-  // Số báo cáo đã có bộ đếm sống bên cạnh, chip "bị báo cáo" chỉ cần nhãn
-  const flag = raw.code === 'reported' ? { ...raw, detail: '' } : raw
+  // Số báo cáo đã có bộ đếm sống bên cạnh, chip "bị báo cáo" chỉ cần nhãn; cờ "cần xem lại" không kèm diễn giải
+  const flag = raw.code === 'reported' || raw.code === 'ai_risk' ? { ...raw, detail: '' } : raw
   const severe = SEVERE.has(flag.code)
   return (
     <span
@@ -115,7 +114,7 @@ function HistoryList({ history }) {
   )
 }
 
-function QueueItem({ post, tab, selected, onSelect, onApprove, onReject, onOpen, busy, aiEnabled, aiBusy, onRunAi }) {
+function QueueItem({ post, tab, selected, onSelect, onApprove, onReject, onOpen, busy }) {
   const discussion = post.kind === 'discussion'
   return (
     <li className={cn('min-w-0 border-2 border-ink bg-white outline outline-1 outline-offset-[-6px] outline-ink', selected && 'shadow-[var(--shadow-lift)]')}>
@@ -157,7 +156,6 @@ function QueueItem({ post, tab, selected, onSelect, onApprove, onReject, onOpen,
               {post.message && <span className="block text-muted">Lời nhắn: “{post.message}”</span>}
             </p>
           )}
-          <AiSuggestion ai={post.ai} enabled={aiEnabled} busy={aiBusy} onRun={onRunAi} />
           <HistoryList history={post.history} />
         </div>
 
@@ -197,10 +195,9 @@ function QueueItem({ post, tab, selected, onSelect, onApprove, onReject, onOpen,
 
 /* Hộp từ chối: chọn lý do (gửi cho người viết) + lời nhắn tuỳ chọn. Một bài hoặc nhiều bài đã chọn. */
 function RejectDialog({ target, reasons, onClose, onDone }) {
-  // Điền sẵn theo gợi ý của AI (nếu có), không thì theo cờ của hệ thống luật
-  const fromAi = Boolean(target?.ai?.reasonCode)
-  const [reason, setReason] = useState(() => target?.ai?.reasonCode || suggestReason(target?.flags))
-  const [message, setMessage] = useState(() => target?.ai?.authorMessage || '')
+  // Lý do điền sẵn theo cờ của bài
+  const [reason, setReason] = useState(() => suggestReason(target?.flags))
+  const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const many = target?.ids?.length > 1
   const needMessage = reason === 'other' && message.trim().length < 10
@@ -251,7 +248,6 @@ function RejectDialog({ target, reasons, onClose, onDone }) {
           />
           <FieldHint>
             {reason === 'other' ? 'Bắt buộc với "Lý do khác" (ít nhất 10 ký tự).' : 'Không bắt buộc. Gợi ý cách sửa giúp người viết gửi lại nhanh hơn.'}
-            {fromAi && ' Lý do và lời nhắn đã điền sẵn theo gợi ý của AI, hãy đọc lại trước khi gửi.'}
           </FieldHint>
         </div>
         <div className="mt-6 flex flex-wrap justify-end gap-2">
@@ -277,19 +273,6 @@ function AdminModeration() {
   const [selected, setSelected] = useState(() => new Set())
   const [busy, setBusy] = useState('')
   const [rejecting, setRejecting] = useState(null)
-  const [aiBusy, setAiBusy] = useState('')
-
-  const runAi = async (id) => {
-    setAiBusy(id)
-    try {
-      const res = await adminApi.analyzePost(id)
-      setData((prev) => prev && { ...prev, posts: prev.posts.map((p) => (p._id === id ? { ...p, ai: res.ai } : p)) })
-    } catch (e) {
-      toast.error(e.message)
-    } finally {
-      setAiBusy('')
-    }
-  }
 
   // Tải lại khi đổi tab, bấm thử lại, hoặc có bài mới vào hàng chờ (socket moderation:changed)
   useEffect(() => {
@@ -354,18 +337,9 @@ function AdminModeration() {
   const toggleAll = (on) => setSelected(on ? new Set(posts.map((p) => p._id)) : new Set())
   const chosen = [...selected]
 
-  const intro =
-    data?.mode === 'all'
-      ? 'Chế độ duyệt mọi bài đánh giá: bài đánh giá nào cũng chờ ở đây trước khi hiện. Bài thảo luận chỉ bị giữ khi có dấu hiệu rủi ro.'
-      : 'Duyệt theo rủi ro: bài sạch đăng ngay, chỉ bài có dấu hiệu cần xem trước mới vào đây. Bài chờ duyệt chưa hiện công khai và chưa tính vào điểm bác sĩ.'
-
   return (
     <>
-      <AdminTitle title="Duyệt bài">
-        {intro}
-        {data?.reportThreshold ? ` Bài có từ ${data.reportThreshold} báo cáo đang mở tự tạm ẩn.` : ''}
-      </AdminTitle>
-      <AiStatusBar />
+      <AdminTitle title="Duyệt bài">Bài chờ duyệt chưa hiện công khai và chưa tính vào điểm bác sĩ.</AdminTitle>
 
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
         <Tabs value={tab} onValueChange={setTab} className="max-w-full">
@@ -441,11 +415,8 @@ function AdminModeration() {
                 })
               }
               onApprove={() => approve([p._id])}
-              onReject={() => setRejecting({ ids: [p._id], title: p.title, flags: p.flags, ai: p.ai?.status === 'done' ? p.ai : null })}
+              onReject={() => setRejecting({ ids: [p._id], title: p.title, flags: p.flags })}
               onOpen={() => openPost(p._id)}
-              aiEnabled={Boolean(data?.aiEnabled)}
-              aiBusy={aiBusy === p._id}
-              onRunAi={() => runAi(p._id)}
             />
           ))}
         </ul>

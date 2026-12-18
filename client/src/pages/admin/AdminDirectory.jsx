@@ -17,6 +17,7 @@ import { cn } from '~/lib/utils'
 import { AdminSearch } from './AdminPosts'
 import { AdminTitle } from './AdminLayout'
 import DirectorySources from './DirectorySources'
+import DoctorAccounts from './DoctorAccounts'
 
 const normalize = (text = '') =>
   String(text)
@@ -371,7 +372,9 @@ function AdminDirectory() {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const muc = params.get('muc')
-  const section = muc === 'benh-vien' ? 'facilities' : muc === 'nguon' ? 'sources' : 'doctors'
+  // ?muc=tai-khoan: mở thẳng mục Tài khoản bác sĩ
+  const section = muc === 'benh-vien' ? 'facilities' : muc === 'nguon' ? 'sources' : muc === 'tai-khoan' ? 'accounts' : 'doctors'
+  const sideSection = section === 'sources' || section === 'accounts'
   // Danh bạ có hàng trăm bác sĩ: hiện từng phần
   const PAGE = 60
   const [shown, setShown] = useState(PAGE)
@@ -413,6 +416,7 @@ function AdminDirectory() {
       const next = new URLSearchParams(prev)
       if (value === 'facilities') next.set('muc', 'benh-vien')
       else if (value === 'sources') next.set('muc', 'nguon')
+      else if (value === 'accounts') next.set('muc', 'tai-khoan')
       else next.delete('muc')
       next.delete('loc')
       return next
@@ -467,7 +471,7 @@ function AdminDirectory() {
         title="Danh bạ bác sĩ"
         action={
           data &&
-          section !== 'sources' && (
+          !sideSection && (
             <Button onClick={() => (section === 'doctors' ? setDoctorEdit({ mode: 'create' }) : setFacilityEdit({ mode: 'create' }))}>
               <Plus /> {section === 'doctors' ? 'Thêm bác sĩ' : 'Thêm bệnh viện'}
             </Button>
@@ -477,15 +481,16 @@ function AdminDirectory() {
         {summary}. Bác sĩ chỉ vào bảng xếp hạng sau khi được đối chiếu với một nguồn công khai.
       </AdminTitle>
 
-      <Tabs value={section} onValueChange={setSection} className="mb-5">
-        <TabsList>
+      <Tabs value={section} onValueChange={setSection} className="mb-5 max-w-full">
+        <TabsList className="overflow-x-auto">
           <TabsTrigger value="doctors">Bác sĩ</TabsTrigger>
           <TabsTrigger value="facilities">Bệnh viện, phòng khám</TabsTrigger>
+          <TabsTrigger value="accounts">Tài khoản bác sĩ</TabsTrigger>
           <TabsTrigger value="sources">Nguồn dữ liệu</TabsTrigger>
         </TabsList>
       </Tabs>
 
-      <div className={cn('mb-4 flex flex-wrap items-center gap-x-6 gap-y-3', section === 'sources' && 'hidden')}>
+      <div className={cn('mb-4 flex flex-wrap items-center gap-x-6 gap-y-3', sideSection && 'hidden')}>
         <AdminSearch
           value={query}
           onChange={(v) => {
@@ -505,6 +510,8 @@ function AdminDirectory() {
 
       {section === 'sources' ? (
         <DirectorySources onSynced={changed} />
+      ) : section === 'accounts' ? (
+        <DoctorAccounts version={reload} />
       ) : error ? (
         <EmptyState title="Chưa tải được danh bạ" action={<Button variant="outline" onClick={() => setReload((n) => n + 1)}>Thử lại</Button>}>
           {error}

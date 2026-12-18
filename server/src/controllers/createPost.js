@@ -10,6 +10,7 @@ import { env } from '~/config/environment'
 import { enqueueReview, shouldReview } from '~/rag/queue'
 import { REPORT_REASONS, ReportModel } from '~/models/reportModel'
 import { emitToAdmins } from '~/sockets/realtime'
+import { isDoctorAccount, notifyReviewedDoctor } from '~/services/doctorAccountService'
 
 const titleOf = (post) => snippet(post?.title || post?.content || 'bài viết', 50)
 const NOT_PUBLIC = 'Bài viết này đang chờ duyệt hoặc đã bị ẩn nên chưa thể thích, bình luận hay lưu.'
@@ -53,13 +54,16 @@ export const postController = {
 
       // Bài đánh giá phải gắn với một bác sĩ trong danh bạ (chọn có sẵn hoặc đề xuất mới)
       let doctorFields = {}
+      // Tài khoản bác sĩ không viết bài đánh giá (tránh xung đột lợi ích), vẫn mở thảo luận được
+      if (kind === 'review' && isDoctorAccount(req.user)) return res.status(403).json({ message: 'Tài khoản bác sĩ không viết bài đánh giá. Bạn vẫn mở thảo luận và bình luận được.' })
       if (kind === 'review') {
         const doctor = await resolveReviewDoctor(req.body, req.user)
         if (!doctor) return res.status(400).json({ message: 'Hãy chọn bác sĩ trong danh bạ hoặc đề xuất bác sĩ mới.' })
         doctorFields = doctorFieldsForPost(doctor)
       }
 
-      const author = { _id, name, email, avatar }
+      // Tài khoản bác sĩ: bài thảo luận hiện nhãn "Bác sĩ" cạnh tên người viết
+      const author = { _id, name, email, avatar, ...(req.user.doctorId ? { doctorId: req.user.doctorId } : {}) }
       // Chấm rủi ro: bài dính cờ vào hàng chờ duyệt, chưa hiện công khai và chưa tính điểm bác sĩ
       const { status, flags } = await assessPost({ ...fields, ...doctorFields, kind, author }, { user: req.user })
       const postData = {
@@ -81,7 +85,10 @@ export const postController = {
 
       if (status === 'published') {
         // Tính lại hồ sơ bác sĩ (điểm TB, chuyên khoa, nơi làm việc) và báo bạn bè
-        if (kind === 'review') await DoctorModel.recompute(doctorFields.doctorId)
+        if (kind === 'review') {
+          await DoctorModel.recompute(doctorFields.doctorId)
+          await notifyReviewedDoctor(postData, postId)
+        }
         await announceToFriends(postData, postId, author)
       } else {
         await announcePending(postData, postId, req.user, flags)
@@ -192,7 +199,7 @@ export const postController = {
       if (!isPublicPost(post)) return res.status(403).json({ message: NOT_PUBLIC })
 
       const commentData = {
-        user: { _id, name, avatar },
+        user: { _id, name, avatar, doctorId: req.user.doctorId },
         content: content || '',
         imageUrl: imageUrl || ''
       }
@@ -223,7 +230,7 @@ export const postController = {
       if (!isPublicPost(target)) return res.status(403).json({ message: NOT_PUBLIC })
 
       const replyData = {
-        user: { _id, name, avatar },
+        user: { _id, name, avatar, doctorId: req.user.doctorId },
         content: content || '',
         imageUrl: imageUrl || ''
       }

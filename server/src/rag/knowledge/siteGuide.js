@@ -1,7 +1,7 @@
 // Hướng dẫn dùng Doc Forum: nguồn kiến thức chung của trợ lý.
 //   - assistantService.js dùng để trả lời theo từ khoá (khi chưa bật AI hoặc AI lỗi)
 //   - rag/indexer.js lập chỉ mục thành các đoạn kind = 'guide' để trợ lý AI truy xuất theo nghĩa
-// Sửa nội dung ở đây rồi chạy `npm run rag:index` (hoặc bấm "Cập nhật kho tri thức") để AI dùng bản mới.
+// Sửa nội dung ở đây rồi chạy `npm run rag:index` để AI dùng bản mới (máy chủ cũng tự cập nhật ở câu hỏi đầu tiên sau khi khởi động).
 
 // Câu hỏi gợi ý hiện ở đầu khung chat (giao diện lấy từ đây để luôn khớp với kiến thức)
 export const STARTER_QUESTIONS = [
@@ -98,11 +98,47 @@ export const KNOWLEDGE = [
     title: 'Đăng nhập bằng Google',
     keywords: ['dang nhap', 'dang ky', 'tai khoan', 'google', 'dang xuat', 'khong dang nhap duoc'],
     answer: [
-      'Doc Forum chỉ đăng nhập bằng tài khoản Google, không cần đăng ký riêng. Khách vẫn đọc được mọi bài, tìm bác sĩ và xem xếp hạng.',
-      'Cần đăng nhập để kể trải nghiệm, bình luận, thích, lưu bài, kết bạn và nhắn tin. Tên Google của bạn hiện công khai trên bài và bình luận.'
+      'Người bệnh và người nhà đăng nhập bằng tài khoản Google, không cần đăng ký riêng. Khách vẫn đọc được mọi bài, tìm bác sĩ và xem xếp hạng.',
+      'Cần đăng nhập để kể trải nghiệm, bình luận, thích, lưu bài, kết bạn và nhắn tin. Tên Google của bạn hiện công khai trên bài và bình luận.',
+      'Bác sĩ có tên trong danh bạ không dùng Google mà đăng nhập bằng tài khoản bác sĩ riêng: trong hộp đăng nhập chọn "Bạn là bác sĩ?".'
     ],
     links: [],
-    related: ['Ảnh đại diện của tôi lấy từ đâu?', 'Tài khoản bị khoá thì làm gì?']
+    related: ['Tôi là bác sĩ, đăng nhập thế nào?', 'Ảnh đại diện của tôi lấy từ đâu?', 'Tài khoản bị khoá thì làm gì?']
+  },
+  {
+    id: 'doctor_account',
+    title: 'Tài khoản bác sĩ',
+    keywords: [
+      'tai khoan bac si',
+      'toi la bac si',
+      'ban la bac si',
+      'bac si dang nhap',
+      'dang nhap bac si',
+      'mat khau tam',
+      'doi mat khau',
+      'quen mat khau',
+      'trang bac si',
+      'ten dang nhap'
+    ],
+    answer: [
+      'Mỗi bác sĩ đã xác minh trong danh bạ có sẵn một tài khoản bác sĩ do hệ thống tạo. Tên đăng nhập có dạng "bs." và họ tên viết liền không dấu, ví dụ bs.nguyenvanan. Quản trị viên trao tên đăng nhập và mật khẩu tạm cho bác sĩ.',
+      'Cách đăng nhập: bấm "Đăng nhập", chọn "Bạn là bác sĩ? Đăng nhập tài khoản bác sĩ", nhập tên đăng nhập và mật khẩu. Lần đầu hãy đổi mật khẩu tạm ở "Trang bác sĩ của tôi" (menu tài khoản). Quên mật khẩu thì liên hệ quản trị viên để được cấp mật khẩu tạm mới.',
+      'Tài khoản bác sĩ được báo ngay khi có bài đánh giá mới về mình, tự đổi ảnh hồ sơ (ảnh hiện trên mọi bài đánh giá về bác sĩ đó), đọc bài, mở thảo luận và bình luận. Bác sĩ không viết bài đánh giá; bài sai sự thật thì dùng nút Báo cáo.'
+    ],
+    links: [{ to: '/bac-si', label: 'Trang bác sĩ' }],
+    related: ['Phản hồi của bác sĩ hiện ở đâu?', 'Làm sao liên hệ quản trị viên?']
+  },
+  {
+    id: 'doctor_reply',
+    title: 'Phản hồi của bác sĩ trong bình luận',
+    keywords: ['bac si tra loi', 'bac si phan hoi', 'phan hoi cua bac si', 'nhan bac si', 'binh luan cua bac si', 'bac si binh luan'],
+    answer: [
+      'Bình luận của tài khoản bác sĩ có nhãn "Bác sĩ" cạnh tên; nếu đó là chính bác sĩ được đánh giá trong bài thì nhãn ghi "Bác sĩ được đánh giá".',
+      'Trong tab Bình luận, phản hồi của bác sĩ được đưa lên đầu ở mục "Bác sĩ phản hồi" và có khung nổi bật. Trên bảng tin, bài có bác sĩ trả lời hiện dòng "BS. … đã phản hồi"; bấm vào để mở thẳng phản hồi đó.',
+      'Phản hồi của bác sĩ trên diễn đàn là trao đổi chung, không thay cho buổi khám hay lời khuyên y khoa trực tiếp.'
+    ],
+    links: [{ to: '/forum', label: 'Mở bảng tin' }],
+    related: ['Tôi là bác sĩ, đăng nhập thế nào?']
   },
   {
     id: 'banned',
@@ -120,7 +156,8 @@ export const KNOWLEDGE = [
     title: 'Tên và ảnh đại diện',
     keywords: ['anh dai dien', 'avatar', 'doi ten', 'ten hien thi', 'doi anh'],
     answer: [
-      'Tên và ảnh đại diện lấy từ tài khoản Google của bạn. Muốn đổi, hãy đổi trên Google rồi đăng xuất và đăng nhập lại Doc Forum; ảnh mới sẽ được cập nhật khi đăng nhập.'
+      'Tên và ảnh đại diện lấy từ tài khoản Google của bạn. Muốn đổi, hãy đổi trên Google rồi đăng xuất và đăng nhập lại Doc Forum; ảnh mới sẽ được cập nhật khi đăng nhập.',
+      'Tài khoản bác sĩ dùng tên và ảnh của hồ sơ trong danh bạ (ảnh từ Hello Bacsi). Bác sĩ tự đổi ảnh ở "Trang bác sĩ của tôi".'
     ],
     links: [],
     related: ['Làm sao liên hệ quản trị viên?']

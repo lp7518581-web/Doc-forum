@@ -1,10 +1,19 @@
 # Chạy cả Doc Forum bằng một lệnh:  docker compose up -d --build   →  mở http://localhost:8080
+# Môi trường thật có tên miền + HTTPS:  docker compose --profile https up -d --build   (docs/DOCKER.md mục 6)
 # Hướng dẫn đầy đủ: docs/DOCKER.md
 #
 # Cần có trước khi chạy (không nằm trong git, không nằm trong image):
-#   server/.env                               biến môi trường (chép từ server/.env.example)
-#   server/src/config/serviceAccount.json     key Firebase Admin (đăng nhập Google, tải ảnh)
+#   server/.env                               biến môi trường của backend (chép từ server/.env.example)
+#   server/src/config/serviceAccount.json     key Firebase Admin (đăng nhập Google, tài khoản bác sĩ)
+#   .env (tuỳ chọn)                           biến của compose: WEB_PORT, DOMAIN… (chép từ .env.example)
 name: doc-forum
+
+# Log của mỗi container giữ tối đa 3 file × 10 MB, không làm đầy ổ đĩa máy chủ
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   server:
@@ -16,25 +25,53 @@ services:
       NODE_ENV: production
       APP_HOST: 0.0.0.0
       APP_PORT: "8017"
-      TRUST_PROXY: "1"
+      # Số proxy đứng trước: nginx (1), thêm Caddy khi bật HTTPS (2). Sai số này thì giới hạn đăng nhập bác sĩ,
+      # giới hạn câu hỏi trợ lý tính chung cho mọi người thay vì theo IP từng người
+      TRUST_PROXY: "${TRUST_PROXY:-1}"
       FIREBASE_ADMIN_KEY_PATH: /run/secrets/firebase_admin
     secrets:
       - firebase_admin
+    # LLM_PROVIDER=ollama chạy trên chính máy chủ: đặt OLLAMA_HOST=http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       mongo:
         condition: service_started
         required: false
     init: true
     restart: unless-stopped
+    logging: *logging
 
   web:
     build: ./client
     image: doc-forum-web
     ports:
+      # Có HTTPS (Caddy) thì đặt WEB_PORT=127.0.0.1:8080 để chỉ Caddy vào được cổng này
       - "${WEB_PORT:-8080}:80"
     depends_on:
       - server
     restart: unless-stopped
+    logging: *logging
+
+  # Môi trường thật: cổng HTTPS, tự xin chứng chỉ Let's Encrypt cho DOMAIN (cần mở cổng 80 và 443).
+  # Bật bằng:  docker compose --profile https up -d --build   và đặt DOMAIN, TRUST_PROXY=2 trong .env
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+    logging: *logging
 
   # Tuỳ chọn: MongoDB chạy ngay trong Docker thay cho Atlas (dữ liệu trống, không có Atlas Vector Search
   # nên RAG tự tính cosine trong ứng dụng). Bật bằng:  docker compose --profile local-db up -d --build
@@ -45,6 +82,7 @@ services:
     volumes:
       - mongo-data:/data/db
     restart: unless-stopped
+    logging: *logging
 
 secrets:
   firebase_admin:
@@ -52,3 +90,5 @@ secrets:
 
 volumes:
   mongo-data:
+  caddy-data:
+  caddy-config:

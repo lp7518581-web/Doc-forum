@@ -4,6 +4,7 @@ import { UserModel } from '~/models/user.js'
 import { admin } from '~/config/firebaseAdmin'
 import { isAdminEmail } from '~/utils/admin'
 import { BANNED_MESSAGE } from '~/middlewares/firebaseAuth'
+import { syncDoctorAvatar, usesTempPassword } from '~/services/doctorAccountService'
 
 const Router = express.Router()
 
@@ -23,6 +24,8 @@ const resolveIdentity = async (req) => {
 
   try {
     const decoded = await admin.auth().verifyIdToken(token)
+    // Tài khoản bác sĩ đăng nhập bằng mật khẩu: token không có email, dùng email nội bộ trong claim dfEmail
+    if (!decoded.email && decoded.dfEmail) return { email: decoded.dfEmail, doctorLogin: true }
     return {
       email: decoded.email,
       name: name || decoded.name,
@@ -44,7 +47,7 @@ Router.route('/')
 
   .post(async (req, res) => {
     try {
-      const { name, email, avatar } = await resolveIdentity(req)
+      const { name, email, avatar, doctorLogin } = await resolveIdentity(req)
 
       if (!email) {
         return res.status(StatusCodes.BAD_REQUEST).json({ message: 'Thiếu email' })
@@ -52,7 +55,13 @@ Router.route('/')
 
       let user = await UserModel.findByEmail(email)
 
-      if (!user) {
+      if (doctorLogin) {
+        // Tài khoản bác sĩ do hệ thống tạo sẵn; hồ sơ đã bị gỡ thì không đăng nhập được nữa
+        if (!user || !(user.role === 'doctor' && user.doctorId)) {
+          return res.status(StatusCodes.UNAUTHORIZED).json({ message: 'Tài khoản bác sĩ này không còn dùng được. Hãy liên hệ quản trị viên.' })
+        }
+        user = await syncDoctorAvatar(user)
+      } else if (!user) {
         user = await UserModel.createNew({ name, email, avatar })
       } else if (avatar && user.avatar !== avatar) {
         user = (await UserModel.updateAvatar(user._id, avatar)) || { ...user, avatar }
@@ -63,7 +72,16 @@ Router.route('/')
       }
 
       // isAdmin tính từ ADMIN_EMAILS mỗi lần đăng nhập, không lưu trong DB
-      return res.status(StatusCodes.OK).json({ user: { ...user, isAdmin: isAdminEmail(user.email) } })
+      const isDoctor = user.role === 'doctor' && Boolean(user.doctorId)
+      return res.status(StatusCodes.OK).json({
+        user: {
+          ...user,
+          isAdmin: isAdminEmail(user.email),
+          role: isDoctor ? 'doctor' : 'user',
+          // Bác sĩ còn dùng mật khẩu tạm do hệ thống cấp: giao diện nhắc đổi mật khẩu
+          ...(isDoctor ? { usesTempPassword: await usesTempPassword(user) } : {})
+        }
+      })
     } catch (error) {
       if (error.status) {
         return res.status(error.status).json({ message: error.message })

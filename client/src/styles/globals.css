@@ -132,6 +132,15 @@
 .anim-menu[data-state='open'] { animation: menu-in 160ms var(--ease-out) both; }
 .anim-flip { animation: flipIn 300ms var(--ease-out) both; transform-origin: left center; }
 .anim-tape { animation: tapeIn 320ms var(--ease-out) both; }
+/* Mở bình luận từ "BS. … đã phản hồi": bình luận được nhắm tới sáng viền đỏ nhãn băng rồi dịu dần */
+@keyframes spotlight {
+  0%, 55% { box-shadow: 0 0 0 3px var(--color-mark), var(--shadow-lift); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.anim-spotlight { animation: spotlight 2600ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-spotlight { animation: none; box-shadow: 0 0 0 3px var(--color-mark); }
+}
 
 /* Toast (sonner) theo cùng thế giới: khung mực, góc vuông */
 [data-sonner-toast] {

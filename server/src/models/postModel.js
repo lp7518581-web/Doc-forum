@@ -60,16 +60,32 @@ export const PostModel = {
     const result = await db.collection(POST_COLLECTION_NAME).findOne({ _id: new ObjectId(postId) })
 
     if (result?.comments) {
+      // Bình luận / trả lời của tài khoản bác sĩ: hiện ảnh hồ sơ hiện tại của bác sĩ (ảnh lưu lúc bình luận có thể đã cũ hoặc trống)
+      const doctorIds = [
+        ...new Set(result.comments.flatMap((c) => [c.user, ...(c.replies || []).map((r) => r.user)]).filter((u) => u?.doctorId).map((u) => String(u.doctorId)))
+      ]
+      const photos = new Map()
+      if (doctorIds.length) {
+        const docs = await db
+          .collection('doctors')
+          .find({ _id: { $in: doctorIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) } }, { projection: { photoUrl: 1, ownPhotoUrl: 1 } })
+          .toArray()
+        docs.forEach((d) => photos.set(String(d._id), d.ownPhotoUrl || d.photoUrl || ''))
+      }
+      const person = (u) => ({
+        _id: u._id.toString(),
+        name: u.name,
+        avatar: (u.doctorId && photos.get(String(u.doctorId))) || u.avatar,
+        // Tài khoản bác sĩ: giao diện gắn nhãn "Bác sĩ" và đưa bình luận lên đầu
+        ...(u.doctorId ? { doctorId: String(u.doctorId) } : {})
+      })
       result.comments = result.comments
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
         .map((c) => ({
           ...c,
           _id: c._id.toString(),
-          user: {
-            _id: c.user._id.toString(),
-            name: c.user.name,
-            avatar: c.user.avatar
-          },
+          user: person(c.user),
+          replies: (c.replies || []).map((r) => ({ ...r, _id: r._id ? String(r._id) : r._id, user: r.user?._id ? person(r.user) : r.user })),
           createdAt: c.createdAt
         }))
     }
@@ -97,7 +113,9 @@ export const PostModel = {
       user: {
         _id: new ObjectId(commentData.user._id),
         name: commentData.user.name,
-        avatar: commentData.user.avatar
+        avatar: commentData.user.avatar,
+        // Người bình luận là tài khoản bác sĩ: hiện nhãn "Bác sĩ" cạnh tên
+        ...(commentData.user.doctorId ? { doctorId: new ObjectId(String(commentData.user.doctorId)) } : {})
       },
       content: commentData.content,
       imageUrl: commentData.imageUrl || '',
@@ -109,6 +127,8 @@ export const PostModel = {
     if (result.modifiedCount === 0) {
       throw new Error('Không thể thêm bình luận, bài viết không tồn tại')
     }
+    // Phản hồi của bác sĩ được đưa vào kho tri thức của trợ lý (rag/indexer.js → postChunk)
+    if (newComment.user.doctorId) postChanged(postId)
 
     return {
       ...newComment,
@@ -128,7 +148,9 @@ export const PostModel = {
       user: {
         _id: new ObjectId(replyData.user._id),
         name: replyData.user.name,
-        avatar: replyData.user.avatar
+        avatar: replyData.user.avatar,
+        // Người bình luận là tài khoản bác sĩ: hiện nhãn "Bác sĩ" cạnh tên
+        ...(replyData.user.doctorId ? { doctorId: new ObjectId(String(replyData.user.doctorId)) } : {})
       },
       content: replyData.content || '',
       imageUrl: replyData.imageUrl || '',
@@ -150,6 +172,7 @@ export const PostModel = {
     if (result.modifiedCount === 0) {
       throw new Error('Không thể thêm trả lời, bình luận không tồn tại')
     }
+    if (newReply.user.doctorId) postChanged(postId)
 
     return {
       ...newReply,

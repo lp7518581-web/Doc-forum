@@ -12,6 +12,7 @@ import { SOURCES, sourceByKey } from '~/crawlers'
 import { DoctorModel } from '~/models/doctorModel'
 import { FacilityModel } from '~/models/facilityModel'
 import { doctorNameKey } from '~/utils/textKey'
+import { ensureDoctorAccountsQuietly, syncDoctorUsers } from '~/services/doctorAccountService'
 
 const syncs = () => GET_DB().collection('directory_syncs')
 const STALE_MS = 3 * 60 * 60 * 1000
@@ -102,6 +103,8 @@ async function syncSource(source, { syncId, dryRun, signal, log, limit }) {
           title: rec.title,
           facility,
           specialty: rec.specialty,
+          specialtyLabels: rec.specialtyLabels || [],
+          photoUrl: rec.photoUrl || '',
           verification: 'verified',
           origin: 'crawl',
           sourceUrl: rec.sourceUrl,
@@ -119,6 +122,10 @@ async function syncSource(source, { syncId, dryRun, signal, log, limit }) {
     if (!existing.sourceUrl && !changes.sourceUrl) changes.sourceUrl = rec.sourceUrl
     if (rec.title && rec.title !== existing.title && (owned || !existing.title)) changes.title = rec.title
     if (rec.specialty && rec.specialty !== existing.specialty && (owned || !existing.specialty)) changes.specialty = rec.specialty
+    // Ảnh và tên khoa gốc: làm mới theo nguồn (hồ sơ quản trị viên đã sửa tay thì chỉ điền khi còn trống)
+    if (rec.photoUrl && rec.photoUrl !== existing.photoUrl && (owned || !existing.photoUrl)) changes.photoUrl = rec.photoUrl
+    const labels = rec.specialtyLabels || []
+    if (labels.length && labels.join('|') !== (existing.specialtyLabels || []).join('|') && (owned || !existing.specialtyLabels?.length)) changes.specialtyLabels = labels
     if (owned && facility._id && String(existing.facilityId) !== String(facility._id)) changes.facility = facility
     const knownSource = (existing.sources || []).some((s) => s.key === source.key && s.externalId === rec.externalId)
     if (changes.verification) stats.verified += 1
@@ -126,7 +133,10 @@ async function syncSource(source, { syncId, dryRun, signal, log, limit }) {
     else stats.unchanged += 1
     if (dryRun) continue
     if (Object.keys(changes).length) await DoctorModel.update(existing._id, changes)
-    if (existing.origin === 'import') await GET_DB().collection('doctors').updateOne({ _id: existing._id }, { $set: { origin: 'crawl' } })
+    if (existing.origin === 'import')
+      await GET_DB()
+        .collection('doctors')
+        .updateOne({ _id: existing._id }, { $set: { origin: 'crawl' } })
     await DoctorModel.touchSource(existing._id, entry)
   }
 
@@ -171,7 +181,10 @@ export async function runSync(sourceKey = 'all', { dryRun = false, limit = 0, lo
       const stats = await syncSource(source, { syncId: insertedId, dryRun, signal: controller.signal, log: logLine, limit })
       await syncs().updateOne({ _id: insertedId }, { $set: { status: 'done', stats, finishedAt: new Date() } })
     } catch (error) {
-      await syncs().updateOne({ _id: insertedId }, { $set: { status: controller.signal.aborted ? 'stopped' : 'failed', error: String(error.message || error), finishedAt: new Date() } })
+      await syncs().updateOne(
+        { _id: insertedId },
+        { $set: { status: controller.signal.aborted ? 'stopped' : 'failed', error: String(error.message || error), finishedAt: new Date() } }
+      )
       results.push(await syncs().findOne({ _id: insertedId }))
       current = null
       if (controller.signal.aborted) break
@@ -180,7 +193,15 @@ export async function runSync(sourceKey = 'all', { dryRun = false, limit = 0, lo
     results.push(await syncs().findOne({ _id: insertedId }))
   }
   current = null
-  if (!dryRun) await GET_DB().collection('doctors').createIndex({ 'sources.key': 1, 'sources.externalId': 1 })
+  if (!dryRun) {
+    await GET_DB().collection('doctors').createIndex({ 'sources.key': 1, 'sources.externalId': 1 })
+    // Bác sĩ mới từ nguồn: tự có tài khoản bác sĩ
+    const created = await ensureDoctorAccountsQuietly()
+    if (created) log?.(`Đã tạo ${created} tài khoản bác sĩ mới.`)
+    // Ảnh / tên mới từ nguồn: ảnh đại diện của tài khoản bác sĩ đổi theo
+    const synced = await syncDoctorUsers().catch(() => 0)
+    if (synced) log?.(`Đã cập nhật ảnh / tên của ${synced} tài khoản bác sĩ.`)
+  }
   return results.map(publicSync)
 }
 

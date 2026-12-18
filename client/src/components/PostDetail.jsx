@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { Bookmark, Flag, Heart, MessageCircle, Reply, X } from 'lucide-react'
+import { Bookmark, Flag, Heart, MessageCircle, Reply, Stethoscope, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { postApi } from '~/api'
 import { useAuth } from '~/context/AuthContext'
 import PostFormDialog from '~/components/PostFormDialog'
 import ReportDialog from '~/components/ReportDialog'
 import CommentComposer from '~/components/CommentComposer'
-import { BrandStripe, ConfirmDialog, EmptyState, RatingMark, TrackRow, VerifiedMark, trackNo } from '~/components/doc'
+import { BrandStripe, ConfirmDialog, DoctorAccountTag, EmptyState, RatingMark, TrackRow, VerifiedMark, trackNo } from '~/components/doc'
 import DoctorDialog from '~/components/DoctorDialog'
 import { Button } from '~/components/ui/button'
 import { Avatar, Skeleton, Tabs, TabsList, TabsTrigger } from '~/components/ui/misc'
@@ -18,6 +18,7 @@ import { dateTime, sameId, timeAgo } from '~/utils/format'
 import { isDiscussion, isPublicPost } from '~/utils/constants'
 import { ModerationNote } from '~/components/ModerationNote'
 import { DiscussionMark } from '~/components/PostBox'
+import { cn, doctorPhotoClass } from '~/lib/utils'
 
 function Field({ label, children }) {
   return (
@@ -28,13 +29,25 @@ function Field({ label, children }) {
   )
 }
 
-function Person({ person, size = 'size-8' }) {
+// Người viết / người bình luận. Tài khoản bác sĩ có nhãn "Bác sĩ"; chính bác sĩ được đánh giá trong bài thì ghi rõ
+function Person({ person, size = 'size-8', reviewedDoctorId }) {
   return (
-    <Link to={`/profile/${person?._id}`} className="inline-flex min-h-9 items-center gap-2 text-body no-underline [&:hover_span]:underline">
-      <Avatar src={person?.avatar} name={person?.name} className={size} />
-      <span className="text-[0.9375rem] font-semibold">{person?.name || 'Người dùng'}</span>
-    </Link>
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      <Link to={`/profile/${person?._id}`} className="inline-flex min-h-9 items-center gap-2 text-body no-underline [&:hover_span]:underline">
+        <Avatar src={person?.avatar} name={person?.name} className={size} />
+        <span className="text-[0.9375rem] font-semibold">{person?.name || 'Người dùng'}</span>
+      </Link>
+      {person?.doctorId && <DoctorAccountTag self={Boolean(reviewedDoctorId) && String(person.doctorId) === String(reviewedDoctorId)} />}
+    </span>
   )
+}
+
+// Bình luận của tài khoản bác sĩ được đưa lên đầu: bác sĩ được đánh giá trong bài trước, rồi bác sĩ khác,
+// rồi các bình luận có bác sĩ trả lời bên dưới. Trong mỗi nhóm giữ nguyên thứ tự cũ.
+const isDoctorPerson = (person) => Boolean(person?.doctorId)
+function doctorRank(comment, reviewedDoctorId) {
+  if (isDoctorPerson(comment.user)) return reviewedDoctorId && String(comment.user.doctorId) === String(reviewedDoctorId) ? 3 : 2
+  return (comment.replies || []).some((r) => isDoctorPerson(r.user)) ? 1 : 0
 }
 
 function Attachment({ src, onZoom }) {
@@ -51,6 +64,7 @@ function PostDetail() {
   const [params, setParams] = useSearchParams()
   const postId = params.get('post')
   const side = params.get('side') === 'B' ? 'B' : 'A'
+  const focusId = params.get('binhluan') // bình luận / trả lời cần làm nổi bật (mở từ "BS. … đã phản hồi")
   const { user, askLogin, savedIds, toggleSave } = useAuth()
 
   const [post, setPost] = useState(null)
@@ -62,11 +76,27 @@ function PostDetail() {
   const [busy, setBusy] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [doctorOpen, setDoctorOpen] = useState(null)
+  const [spotlight, setSpotlight] = useState(null)
+
+  // Mở từ "BS. … đã phản hồi": chờ tab Bình luận lật xong rồi cuộn tới phản hồi đó và làm nó sáng lên
+  const loadedId = post?._id
+  useEffect(() => {
+    if (!focusId || side !== 'B' || !loadedId) return
+    const timer = setTimeout(() => {
+      const el = document.querySelector(`[data-comment-id="${CSS.escape(focusId)}"]`)
+      if (!el) return
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+      setSpotlight(focusId)
+    }, 340)
+    return () => clearTimeout(timer)
+  }, [focusId, side, loadedId])
 
   const close = useCallback(() => {
     const next = new URLSearchParams(params)
     next.delete('post')
     next.delete('side')
+    next.delete('binhluan')
     setParams(next)
   }, [params, setParams])
 
@@ -74,6 +104,7 @@ function PostDetail() {
     const next = new URLSearchParams(params)
     if (value === 'B') next.set('side', 'B')
     else next.delete('side')
+    next.delete('binhluan')
     setParams(next, { replace: true })
   }
 
@@ -104,6 +135,8 @@ function PostDetail() {
   const likes = post?.likes || []
   const liked = user ? likes.some((id) => sameId(id, user._id)) : false
   const comments = post?.comments || []
+  const ordered = comments.map((comment, i) => ({ comment, i, rank: doctorRank(comment, post?.doctorId) })).sort((a, b) => b.rank - a.rank || a.i - b.i)
+  const pinnedCount = ordered.filter((c) => c.rank > 0).length
   const isOwner = sameId(post?.author?._id, user?._id)
   // Bài chờ duyệt / bị từ chối / tạm ẩn: chỉ tác giả và quản trị viên mở được, chưa thích / bình luận / lưu / báo cáo
   const locked = Boolean(post) && !isPublicPost(post)
@@ -168,6 +201,9 @@ function PostDetail() {
           <Field label="Bác sĩ">
             {post.doctor ? (
               <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                {post.doctorPhotoUrl && (
+                  <Avatar src={post.doctorPhotoUrl} name={post.doctor} className={cn('size-14', doctorPhotoClass({ ownPhoto: post.doctorPhotoOwn }))} />
+                )}
                 {post.doctorId ? (
                   <button
                     type="button"
@@ -267,20 +303,42 @@ function PostDetail() {
         </p>
       ) : (
         <ol>
-          {comments.map((comment, index) => (
-            <TrackRow key={comment._id} no={trackNo(index)}>
-              <span className="flex flex-wrap items-center gap-x-2">
-                <Person person={comment.user} size="size-7" />
-                <span className="text-sm text-muted">{timeAgo(comment.createdAt)}</span>
+          {ordered.map(({ comment, rank }, index) => (
+            <Fragment key={comment._id}>
+            {pinnedCount > 0 && (index === 0 || index === pinnedCount) && (
+              <li className={cn('hand flex items-center gap-1.5 text-[1.0625rem] text-ink', index === 0 ? 'pb-1' : 'pb-1 pt-4')}>
+                {index === 0 ? (
+                  <>
+                    <Stethoscope aria-hidden className="size-4" /> Bác sĩ phản hồi
+                  </>
+                ) : (
+                  'Bình luận khác'
+                )}
+              </li>
+            )}
+            <TrackRow no={trackNo(index)}>
+              {/* Bình luận của bác sĩ: khung mực + nền nhạt để nổi bật */}
+              <span
+                data-comment-id={comment._id}
+                className={cn('block scroll-mt-24', rank >= 2 && '-mx-1 border-[1.5px] border-ink bg-ink-wash px-3 py-2', spotlight === String(comment._id) && 'anim-spotlight')}
+              >
+                <span className="flex flex-wrap items-center gap-x-2">
+                  <Person person={comment.user} size="size-7" reviewedDoctorId={post.doctorId} />
+                  <span className="text-sm text-muted">{timeAgo(comment.createdAt)}</span>
+                </span>
+                {comment.content && <span className={cn('mt-1 block whitespace-pre-line', rank >= 2 && 'text-[1.0625rem]')}>{comment.content}</span>}
+                {comment.imageUrl && <Attachment src={comment.imageUrl} onZoom={setZoom} />}
               </span>
-              {comment.content && <span className="mt-1 block whitespace-pre-line">{comment.content}</span>}
-              {comment.imageUrl && <Attachment src={comment.imageUrl} onZoom={setZoom} />}
               {comment.replies?.length > 0 && (
                 <span className="ml-1 mt-2 grid gap-2.5 border-l border-rule-strong pl-3.5">
                   {comment.replies.map((reply) => (
-                    <span key={reply._id} className="block">
+                    <span
+                      key={reply._id}
+                      data-comment-id={reply._id}
+                      className={cn('block', isDoctorPerson(reply.user) && '-ml-1 border-[1.5px] border-ink bg-ink-wash px-2.5 py-1.5', spotlight === String(reply._id) && 'anim-spotlight')}
+                    >
                       <span className="flex flex-wrap items-center gap-x-2">
-                        <Person person={reply.user} size="size-6" />
+                        <Person person={reply.user} size="size-6" reviewedDoctorId={post.doctorId} />
                         <span className="text-sm text-muted">{timeAgo(reply.createdAt)}</span>
                       </span>
                       {reply.content && <span className="mt-0.5 block whitespace-pre-line">{reply.content}</span>}
@@ -308,6 +366,7 @@ function PostDetail() {
                   </Button>
                 ))}
             </TrackRow>
+            </Fragment>
           ))}
         </ol>
       )}

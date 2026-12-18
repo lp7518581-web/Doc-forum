@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useNavigate, useSearchParams } from 'react-router-dom'
-import { Bell, ClipboardCheck, ExternalLink, FileText, Inbox, LogOut, Stethoscope, Users } from 'lucide-react'
+import { Bell, BookOpenText, ClipboardCheck, ExternalLink, FileText, Inbox, LogOut, Stethoscope, Users } from 'lucide-react'
 import { useAuth } from '~/context/AuthContext'
 import useInbox from '~/hooks/useInbox'
 import { GoogleMark, LogoMark, Wordmark } from '~/components/Brand'
@@ -105,7 +105,8 @@ function AdminLayout() {
     { to: '/admin/bai-viet', label: 'Quản lý bài viết', short: 'Bài viết', icon: FileText },
     { to: '/admin/danh-ba', label: 'Danh bạ bác sĩ', short: 'Danh bạ', icon: Stethoscope },
     { to: '/admin/nguoi-dung', label: 'Quản lý người dùng', short: 'Người dùng', icon: Users },
-    { to: '/admin/yeu-cau', label: 'Quản lý yêu cầu', short: 'Yêu cầu', icon: Inbox, count: inbox.adminNewCount }
+    { to: '/admin/yeu-cau', label: 'Quản lý yêu cầu', short: 'Yêu cầu', icon: Inbox, count: inbox.adminNewCount },
+    { to: '/admin/tri-thuc', label: 'Kho tri thức', short: 'Tri thức', icon: BookOpenText }
   ]
 
   return (

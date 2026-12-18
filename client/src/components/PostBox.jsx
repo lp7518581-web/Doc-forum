@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
-import { Bookmark, Flag, Heart, Hospital, MessageCircle, MessagesSquare, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Bookmark, Flag, Heart, Hospital, MessageCircle, MessagesSquare, MoreVertical, Pencil, Stethoscope, Trash2 } from 'lucide-react'
 import { Avatar, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/misc'
-import { BrandStripe, RatingMark, SpecialtyTag, VerifiedMark } from '~/components/doc'
-import { cn } from '~/lib/utils'
+import { BrandStripe, DoctorAccountTag, RatingMark, SpecialtyTag, VerifiedMark } from '~/components/doc'
+import { cn, doctorPhotoClass } from '~/lib/utils'
 import { sameId, timeAgo } from '~/utils/format'
 import { isDiscussion, isPublicPost } from '~/utils/constants'
 import { ModerationNote } from '~/components/ModerationNote'
@@ -36,6 +37,26 @@ function Place({ post, onFilterPlace }) {
       {i < parts.length - 1 && ' '}
     </span>
   ))
+}
+
+// Ảnh trên thẻ bài đánh giá là ảnh của bác sĩ được đánh giá (ảnh bác sĩ tự đăng, hoặc từ Hello Bacsi).
+// Màn rộng: khung ảnh bên phải. Màn hẹp: ảnh nhỏ đầu dòng tên bác sĩ (xem PostBox), để cột chữ không bị ép.
+// Ảnh hỏng thì ẩn khung, không để ô trống
+function DoctorPhoto({ post }) {
+  const [broken, setBroken] = useState(false)
+  if (broken) return null
+  return (
+    <span className={cn('hidden size-[132px] shrink-0 rotate-[1.2deg] overflow-hidden border-2 border-ink shadow-[var(--shadow-photo)] sm:block', doctorPhotoClass({ ownPhoto: post.doctorPhotoOwn }))}>
+      <img
+        src={post.doctorPhotoUrl}
+        alt={`Ảnh BS. ${post.doctor}`}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+        className="size-full object-cover"
+      />
+    </span>
+  )
 }
 
 // Nhãn trên của bài thảo luận: không có điểm, chỉ ghi loại bài.
@@ -71,6 +92,17 @@ export function SaveToggle({ saved, onToggle, disabled, className }) {
 
 // Một bài = một bìa băng: nhãn trên (điểm, số liệu, sọc đỏ), tiêu đề viết tay, dòng bác sĩ, chân thẻ tác giả.
 // Bài thảo luận: nhãn "Thảo luận" thay cho điểm, không có dòng bác sĩ / nơi khám.
+// Phản hồi của bác sĩ (tài khoản bác sĩ) trong bài: { user, id } của bình luận / trả lời mới nhất,
+// ưu tiên bác sĩ được đánh giá trong bài. id dùng để mở thẳng và làm nổi bật phản hồi đó.
+function doctorResponder(post) {
+  if (!Array.isArray(post.comments)) return null
+  const items = post.comments
+    .flatMap((c) => [{ user: c.user, id: c._id, at: c.createdAt }, ...(c.replies || []).map((r) => ({ user: r.user, id: r._id, at: r.createdAt }))])
+    .filter((x) => x.user?.doctorId)
+    .sort((a, b) => new Date(b.at) - new Date(a.at))
+  return items.find((x) => post.doctorId && String(x.user.doctorId) === String(post.doctorId)) || items[0] || null
+}
+
 function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, onDelete, saved = false, onSave, onReport, preview = false }) {
   const reduce = useReducedMotion()
   const likes = post.likes || []
@@ -82,6 +114,7 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
   const discussion = isDiscussion(post)
   // Bài chờ duyệt / bị từ chối / tạm ẩn (chỉ tác giả thấy trên trang cá nhân): chưa thích, bình luận, lưu được
   const locked = !preview && !isPublicPost(post)
+  const responder = doctorResponder(post)
 
   return (
     <motion.article
@@ -120,7 +153,8 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
           </h3>
           {!discussion && (
             <p className="mt-2 flex items-start gap-1.5 text-base leading-snug text-body">
-              <Hospital aria-hidden className="mt-[3px] size-[18px] shrink-0 text-ink" />
+              {post.doctorPhotoUrl && <Avatar src={post.doctorPhotoUrl} name={post.doctor} className={cn('size-10 sm:hidden', doctorPhotoClass({ ownPhoto: post.doctorPhotoOwn }))} />}
+              <Hospital aria-hidden className={cn('mt-[3px] size-[18px] shrink-0 text-ink', post.doctorPhotoUrl && 'max-sm:hidden')} />
               <span>
                 <strong className="font-bold">{post.doctor ? `BS. ${post.doctor}` : 'Chưa ghi tên bác sĩ'}</strong>
                 {post.doctorVerified && <VerifiedMark verified compact className="ml-1" />}
@@ -131,15 +165,35 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
           {post.content && <p className={cn('mt-2 max-w-[62ch] text-base', discussion ? 'line-clamp-3 text-body' : 'line-clamp-2 text-muted')}>{post.content}</p>}
           {specialty && <SpecialtyTag className="mt-2.5">{specialty}</SpecialtyTag>}
         </div>
-        {post.imageUrl && (
+        {!discussion && post.doctorPhotoUrl ? (
+          <DoctorPhoto key={post.doctorPhotoUrl} post={post} />
+        ) : (
+          post.imageUrl && (
           <img
             src={post.imageUrl}
             alt=""
             loading="lazy"
             className="hidden size-[132px] shrink-0 rotate-[1.2deg] border-2 border-ink object-cover shadow-[var(--shadow-photo)] sm:block"
           />
+          )
         )}
       </div>
+
+      {/* Bác sĩ đã phản hồi: hiện nổi bật ngay trên thẻ, bấm để mở bình luận */}
+      {responder && !locked && (
+        <button
+          type="button"
+          disabled={preview}
+          onClick={() => onOpen?.(post, 'B', String(responder.id))}
+          className="relative z-10 mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2 border-t border-rule bg-ink-wash px-3.5 py-2 text-left text-[0.9375rem] text-ink transition-colors hover:bg-ink-wash/70 sm:px-4"
+        >
+          <Stethoscope aria-hidden className="size-4 shrink-0" />
+          <span className="min-w-0 truncate">
+            <span className="font-semibold">BS. {responder.user.name}</span> đã phản hồi
+          </span>
+          <span className="hand ml-auto shrink-0 text-base">Xem</span>
+        </button>
+      )}
 
       {/* Chân thẻ */}
       <footer className="mx-1.5 mb-1.5 flex items-center gap-1 border-t border-rule px-2 py-1 sm:px-3.5">
@@ -151,6 +205,7 @@ function PostBox({ post, currentUserId, onOpen, onLike, onFilterPlace, onEdit, o
           <Avatar src={post.author?.avatar} name={post.author?.name} className="size-7" />
           <span className="truncate">
             <span className="name font-semibold">{post.author?.name || 'Người dùng'}</span>
+            {post.author?.doctorId && <DoctorAccountTag className="ml-1.5 align-[1px]" />}
             {' · '}
             <span className="text-muted">{preview ? 'vừa xong' : timeAgo(post.createdAt)}</span>
           </span>

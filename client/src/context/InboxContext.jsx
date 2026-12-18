@@ -26,7 +26,7 @@ const messagePreview = (msg) => msg.text || (msg.imageUrl ? '[Ảnh]' : '')
  * - quản trị viên: số bài chờ duyệt (`moderationCount`), `moderationVersion` tăng khi server báo `moderation:changed`
  */
 export function InboxProvider({ children }) {
-  const { user, logout } = useAuth()
+  const { user, logout, refreshUser } = useAuth()
   const navigate = useNavigate()
   const [socket, setSocket] = useState(null)
   const [notifications, setNotifications] = useState([])
@@ -180,7 +180,9 @@ export function InboxProvider({ children }) {
     }
     socket.on('moderation:changed', onModeration)
     // Quản trị viên khoá tài khoản trong lúc đang online: báo và đăng xuất
-    const onAccount = ({ banned }) => {
+    const onAccount = ({ banned, role }) => {
+      // Được xác nhận / bị thu hồi tài khoản bác sĩ: cập nhật quyền ngay, không cần tải lại trang
+      if (role) refreshUser()
       if (!banned) return
       toast.error('Tài khoản của bạn đã bị quản trị viên khoá.', { duration: 10000 })
       logout()
@@ -194,7 +196,7 @@ export function InboxProvider({ children }) {
       socket.off('receiveMessage', onMessage)
       socket.off('inbox:refresh', refresh)
     }
-  }, [socket, refresh, refreshContacts, refreshModeration, openChat, openPost, logout])
+  }, [socket, refresh, refreshContacts, refreshModeration, openChat, openPost, logout, refreshUser])
 
   const run = useCallback(async (id, label, task) => {
     setBusy((prev) => ({ ...prev, [id]: label }))

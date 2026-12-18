@@ -24,7 +24,7 @@ export const FLAGS = {
   repeat_doctor: 'Viết lại về cùng bác sĩ trong 30 ngày',
   burst: 'Đăng dồn dập nhiều bài trong 24 giờ',
   reported: 'Bị nhiều người báo cáo',
-  ai_risk: 'AI đánh giá rủi ro cao',
+  ai_risk: 'Nội dung cần xem lại',
   mode_all: 'Chế độ duyệt mọi bài'
 }
 

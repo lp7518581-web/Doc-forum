@@ -11,6 +11,7 @@ import { initSockets } from '~/sockets/chatsockets'
 import { corsOptions } from '~/config/cors.js'
 import { resumeQueue } from '~/rag/queue'
 import { startPostSync } from '~/rag/postIndex'
+import { ensureDoctorAccountsQuietly } from '~/services/doctorAccountService'
 
 const START_server = async () => {
   const app = express()
@@ -42,6 +43,9 @@ const START_server = async () => {
   resumeQueue()
     .then((n) => n && console.log(`🤖 RAG: tiếp tục phân tích ${n} bài`))
     .catch((e) => console.error('RAG resume:', e.message))
+
+  // Mỗi bác sĩ trong danh bạ có sẵn một tài khoản: tạo nốt tài khoản còn thiếu (chạy lại không sao)
+  ensureDoctorAccountsQuietly()
 
   // Lớp AI: giữ kho tri thức khớp với bài viết (đăng / sửa / duyệt / ẩn / xoá) để trợ lý dùng dữ liệu mới nhất
   startPostSync()

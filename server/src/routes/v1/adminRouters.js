@@ -10,6 +10,9 @@ import { postChanged } from '~/services/postChanges'
 import { emitToUser } from '~/sockets/realtime'
 import { adminDirectoryRouter } from './adminDirectoryRouters.js'
 import { adminModerationRouter } from './adminModerationRouters.js'
+import { adminDoctorAccountRouter } from './adminDoctorAccountRouters.js'
+import { adminKnowledgeRouter } from './adminKnowledgeRouters.js'
+import { DOCTOR_EMAIL_DOMAIN, DOCTOR_ROLE } from '~/services/doctorAccountService'
 
 // API riêng cho trang quản trị: mọi route đều yêu cầu đăng nhập + quyền quản trị viên
 const router = express.Router()
@@ -18,6 +21,10 @@ router.use(verifyFirebaseToken, requireAdmin)
 router.use(adminDirectoryRouter)
 // Hàng chờ duyệt bài: /moderation, /moderation/:id/approve|reject, /moderation/bulk
 router.use(adminModerationRouter)
+// Tài khoản bác sĩ: /doctor-accounts/*, /doctors/:id/own-photo
+router.use(adminDoctorAccountRouter)
+// Kho tri thức của trợ lý (RAG): /knowledge, /knowledge/sync
+router.use(adminKnowledgeRouter)
 
 const db = () => GET_DB()
 
@@ -178,7 +185,7 @@ router.get('/users', async (req, res) => {
     const [users, postCounts] = await Promise.all([
       db()
         .collection('users')
-        .find({}, { projection: { name: 1, email: 1, avatar: 1, createdAt: 1, friends: 1, banned: 1, bannedAt: 1, banReason: 1 } })
+        .find({}, { projection: { name: 1, email: 1, avatar: 1, createdAt: 1, friends: 1, banned: 1, bannedAt: 1, banReason: 1, role: 1, doctorId: 1, doctorRetiredAt: 1 } })
         .sort({ createdAt: -1 })
         .toArray(),
       db()
@@ -187,8 +194,41 @@ router.get('/users', async (req, res) => {
         .toArray()
     ])
     const postMap = Object.fromEntries(postCounts.map((p) => [p._id, p.count]))
+    // Tài khoản bác sĩ (tự tạo, services/doctorAccountService.js): kèm tên đăng nhập + hồ sơ để hiện ở tab Bác sĩ
+    const doctorUsers = users.filter((u) => u.role === DOCTOR_ROLE || String(u.email || '').endsWith(`@${DOCTOR_EMAIL_DOMAIN}`))
+    const doctorUserIds = doctorUsers.map((u) => u._id)
+    const [accounts, doctorDocs] = doctorUserIds.length
+      ? await Promise.all([
+        db().collection('doctor_accounts').find({ userId: { $in: doctorUserIds } }, { projection: { userId: 1, username: 1, lastLoginAt: 1, tempPassword: 1 } }).toArray(),
+        db()
+          .collection('doctors')
+          .find({ _id: { $in: doctorUsers.map((u) => u.doctorId).filter(Boolean) } }, { projection: { doctor: 1, title: 1, workplace: 1, photoUrl: 1, ownPhotoUrl: 1 } })
+          .toArray()
+      ])
+      : [[], []]
+    const accountByUser = new Map(accounts.map((a) => [String(a.userId), a]))
+    const doctorById = new Map(doctorDocs.map((d) => [String(d._id), d]))
+    const doctorInfo = (u) => {
+      const account = accountByUser.get(String(u._id))
+      const d = u.doctorId ? doctorById.get(String(u.doctorId)) : null
+      return {
+        // Tài khoản bác sĩ đã gỡ (hồ sơ bị xoá / gộp): không đăng nhập được nữa, chỉ còn để giữ tên trên bình luận cũ
+        retired: !(u.role === DOCTOR_ROLE && u.doctorId),
+        username: account?.username || String(u.email || '').split('@')[0],
+        usesTempPassword: Boolean(account?.tempPassword),
+        lastLoginAt: account?.lastLoginAt || null,
+        doctorId: u.doctorId ? String(u.doctorId) : null,
+        title: d?.title || '',
+        workplace: d?.workplace || '',
+        photoUrl: d ? d.ownPhotoUrl || d.photoUrl || '' : '',
+        ownPhoto: Boolean(d?.ownPhotoUrl)
+      }
+    }
+    const isDoctorUser = new Set(doctorUserIds.map(String))
     return res.json({
       users: users.map((u) => ({
+        kind: isDoctorUser.has(String(u._id)) ? 'doctor' : 'user',
+        ...(isDoctorUser.has(String(u._id)) ? { doctor: doctorInfo(u) } : {}),
         _id: String(u._id),
         name: u.name,
         email: u.email,

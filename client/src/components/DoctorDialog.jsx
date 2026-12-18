@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, UserCheck } from 'lucide-react'
 import { doctorApi } from '~/api'
 import { BrandStripe, RatingMark, SpecialtyTag, TrackHead, TrackRow, VerifiedMark, trackNo } from '~/components/doc'
 import { Dialog, DialogContent } from '~/components/ui/dialog'
-import { Skeleton } from '~/components/ui/misc'
+import { Avatar, Skeleton } from '~/components/ui/misc'
+import { doctorPhotoClass } from '~/lib/utils'
 import { dayMonthYear } from '~/utils/format'
 
 const countOf = (d) => (d?.ratings || []).filter((r) => typeof r === 'number' && r > 0).length
@@ -45,7 +46,8 @@ function DoctorDialog({ doctor, onClose, onOpenPost }) {
       <DialogContent size="md" sheetOnMobile className="overflow-y-auto p-6 sm:p-8" aria-describedby={undefined}>
         {doctor && (
           <>
-            <div className="flex items-start gap-3 pr-12">
+            <div className="flex items-start gap-4 pr-12">
+              {d.photoUrl && <Avatar src={d.photoUrl} name={d.doctor} className={`size-[88px] shrink-0 border-2 border-ink ${doctorPhotoClass(d)}`} />}
               <div className="min-w-0 flex-1">
                 <DialogPrimitive.Title className="hand text-[2.125rem] leading-[1.05] text-ink">BS. {d.doctor}</DialogPrimitive.Title>
                 {d.title && <p className="mt-1 text-[0.9375rem] text-muted">{d.title}</p>}
@@ -79,6 +81,12 @@ function DoctorDialog({ doctor, onClose, onOpenPost }) {
                     'Bác sĩ do người dùng đề xuất hoặc lấy từ bài cũ. Quản trị viên chưa đối chiếu với nguồn công khai, nên chưa có trong bảng xếp hạng.'
                   )}
                 </p>
+                {d.hasAccount && (
+                  <p className="mt-2 flex items-start gap-1.5 border-t border-rule pt-2 text-body">
+                    <UserCheck aria-hidden className="mt-[3px] size-4 shrink-0 text-ink" />
+                    <span>Bác sĩ đã có tài khoản trên Doc Forum và được báo khi có bài đánh giá mới về mình.{d.ownPhoto && ' Ảnh hồ sơ do bác sĩ tự cập nhật.'}</span>
+                  </p>
+                )}
               </div>
             )}
 

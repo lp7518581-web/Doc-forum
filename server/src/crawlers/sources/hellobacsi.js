@@ -1,5 +1,6 @@
 // Hello Bacsi — danh sách bác sĩ Hà Nội (https://hellobacsi.com/care/ha-noi/bac-si/).
 // Dữ liệu nằm sẵn trong __NEXT_DATA__ của trang danh sách; robots.txt cho phép đường dẫn này.
+// Đây là nguồn duy nhất của danh bạ: mỗi hồ sơ có họ tên, học hàm, chuyên khoa, nơi làm việc và ảnh.
 import { getText } from '../http'
 import { cleanText, isDoctorTitle, mapSpecialty, splitTitleAndName } from '../normalize'
 
@@ -37,7 +38,12 @@ export default {
           externalId: String(x.id),
           name: parsed.name,
           title: parsed.title,
+          // specialty: một trong các khoa của diễn đàn (để lọc), có thể trống;
+          // specialtyLabels: tên khoa đúng như nguồn ghi (để hiển thị), vd. "Ung thư - Ung bướu"
           specialty: mapSpecialty(labels),
+          specialtyLabels: [...new Set(labels.map((l) => cleanText(l).replace(/^khoa\s+/i, '')).filter(Boolean))].slice(0, 3),
+          // Ảnh hồ sơ trên CDN của Hello Health Group (chỉ nhận link https)
+          photoUrl: /^https:\/\/\S+$/.test(x.avatar || '') ? x.avatar : '',
           facility: {
             externalId: String(branch.id),
             name: cleanText(branch.name),

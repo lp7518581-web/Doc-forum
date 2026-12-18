@@ -136,3 +136,11 @@ export const vectorIndexDefinition = () => ({
     { type: 'filter', path: 'embedModel' }
   ]
 })
+
+// Trang Quản trị → Kho tri thức: các đoạn vừa được cập nhật (không trả embedding)
+export const recentChunks = (kind, limit = 8) =>
+  col()
+    .find({ kind }, { projection: { sourceId: 1, title: 1, meta: 1, updatedAt: 1 } })
+    .sort({ updatedAt: -1 })
+    .limit(limit)
+    .toArray()

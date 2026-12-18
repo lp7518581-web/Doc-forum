@@ -1,6 +1,9 @@
 import { admin } from '../config/firebaseAdmin'
-import { UserModel } from '~/models/user'
+import { userFromToken } from '~/utils/tokenUser'
 import { isAdminEmail } from '~/utils/admin'
+
+// Tài khoản bác sĩ (services/doctorAccountService.js): role 'doctor' + hồ sơ bác sĩ của tài khoản
+const accountRole = (u) => (u.role === 'doctor' && u.doctorId ? { role: 'doctor', doctorId: String(u.doctorId) } : { role: 'user', doctorId: null })
 
 export const BANNED_MESSAGE = 'Tài khoản của bạn đã bị quản trị viên khoá. Nếu cần, hãy liên hệ quản trị viên bằng tài khoản khác.'
 
@@ -15,7 +18,7 @@ export const verifyFirebaseToken = async (req, res, next) => {
 
     const decodedToken = await admin.auth().verifyIdToken(token)
 
-    const userInDb = await UserModel.findByEmail(decodedToken.email)
+    const userInDb = await userFromToken(decodedToken)
     if (!userInDb) {
       return res.status(404).json({ message: 'User not found in system' })
     }
@@ -28,7 +31,8 @@ export const verifyFirebaseToken = async (req, res, next) => {
       name: userInDb.name,
       email: userInDb.email,
       avatar: userInDb.avatar,
-      isAdmin: isAdminEmail(userInDb.email)
+      isAdmin: isAdminEmail(userInDb.email),
+      ...accountRole(userInDb)
     }
 
     next()
@@ -52,14 +56,15 @@ export const optionalFirebaseToken = async (req, res, next) => {
 
   try {
     const decodedToken = await admin.auth().verifyIdToken(token)
-    const userInDb = await UserModel.findByEmail(decodedToken.email)
+    const userInDb = await userFromToken(decodedToken)
     if (userInDb) {
       req.user = {
         _id: userInDb._id.toString(),
         name: userInDb.name,
         email: userInDb.email,
         avatar: userInDb.avatar,
-        isAdmin: isAdminEmail(userInDb.email)
+        isAdmin: isAdminEmail(userInDb.email),
+        ...accountRole(userInDb)
       }
     }
   } catch {
